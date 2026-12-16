@@ -108,7 +108,7 @@ tr.player{color:var(--gold);background:#ffb53419}
 @media(max-aspect-ratio:4/5){
  .cover{background-position:68% 0%;background-size:auto 74%}
  .shade{background:linear-gradient(180deg,#020915b3,transparent 16%,transparent 34%,#091522bc 56%,#08121c 74%)}
- .intro{top:auto;bottom:6%;transform:none;width:88vw;font-size:min(3.85vw,2.16vh);text-align:left}
+ .intro{top:auto;bottom:9%;transform:none;width:88vw;font-size:min(3.85vw,2.16vh);text-align:left}
  h1{width:min(80vw,49vh)}
  #mode{margin-top:.95em}
  .actions{width:100%;margin-top:1.55em}
@@ -143,3 +143,9 @@ tr.player{color:var(--gold);background:#ffb53419}
 
 .night #scene,.night #software{filter:url(#nightFilter)}
 .night #vignette{position:absolute;inset:0;background:radial-gradient(ellipse,#021e2800 33%,#041617b8 100%),repeating-linear-gradient(0deg,#001a1a17 0px,transparent 2px,transparent 4px);pointer-events:none}
+
+#offline{position:absolute;left:var(--space);bottom:5.7%;font:clamp(11px,.82vw,16px) Mono;color:#d5dfe6;letter-spacing:.07em;text-transform:uppercase;text-shadow:0 1px 4px #000}
+#offline.ready:before{content:'✓';font-family:Arial;color:var(--gold);margin-right:.7em}
+#saveFile{display:block;color:var(--gold);padding:13px 0;font-size:15px;text-underline-offset:4px}
+@media(max-aspect-ratio:4/5){#offline{bottom:7.3%;left:0;width:100%;text-align:center;font-size:10px}}
+@media(max-height:560px) and (orientation:landscape){#offline{bottom:2%;font-size:10px}}

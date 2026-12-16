@@ -25,6 +25,7 @@ export async function initView(canvas,opt){
  const first=new T.Scene(),eye=new T.PerspectiveCamera(58,1,.025,4)
  const [texture]=await Promise.all([new T.TextureLoader().loadAsync('assets/'+arenas[opt.map].sky+'.webp'),document.fonts.load('30px Oswald'),document.fonts.load('16px Mono')])
  const arena=buildArena(scene,texture,opt)
+ for(const child of scene.children)child.userData.fixed=true
  const mats=materials(),lamp=new T.DirectionalLight(0xffe4c2,2.9),rim=new T.DirectionalLight(0x94cfff,1.5)
  lamp.position.set(-3,4,-5);rim.position.set(-4,1,3)
  first.add(new T.HemisphereLight(0xcde5ff,0x7489a0,1.65),lamp,rim)
@@ -65,7 +66,8 @@ export async function initView(canvas,opt){
  let shake=0,land=0,lastTime=0,roll=0,lastYaw=0
  let scale=1,lastQuality=opt.quality
  function adapt(fps){
-   if(opt.quality===2||low)return
+   if(low){software.adapt(fps);return}
+   if(opt.quality===2)return
    let next=scale
    if(fps<13){softMode(true);return}
    else if(fps<34)next=Math.max(.44,scale*.82)
@@ -224,5 +226,5 @@ export async function initView(canvas,opt){
    software?.layer.remove()
    renderer?.dispose()
  }
- return {resize,event,project,render,reset,adapt,dispose,map:opt.map}
+ return {resize,event,project,render,reset,adapt,dispose,map:opt.map,get software(){return low}}
 }

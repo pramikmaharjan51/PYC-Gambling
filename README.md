@@ -24,9 +24,15 @@ All three are fictional arenas inspired by Nepal. Blue markers indicate teammate
 
 For touch screens, play in landscape. Move with the left stick, drag on the right to look and drag on the fire button to aim while firing. Tap the crosshair for zoom.
 
+## Play offline
+
+Open https://pyc-gammble.vercel.app/ once with an internet connection. Wait for **Offline ready**, then use the same URL in that browser. Browser data must be retained. Private browsing or clearing site data can remove the saved game.
+
+The Settings panel also provides a standalone HTML edition for desktop browsers. Save the file and open it in a current version of Chrome, Edge, Safari or Firefox. The standalone edition embeds the models, engine, all arenas, fonts and artwork and blocks external network connections.
+
 ## Running locally
 
-The static website is in `dist/`. Serve that folder over HTTP. From the repository root, run `python3 -m http.server 8080 --directory dist` and open http://localhost:8080. No bundler or dependency installation is required. Run `npm test` with Node.js 22 or later for the simulation tests. Vercel serves the same directory via `vercel.json`.
+Run `npm run build` from the repository root to generate the offline HTML file and service worker. The static website is in `dist/`. Serve that folder over HTTP. From the repository root, run `python3 -m http.server 8080 --directory dist` and open http://localhost:8080. No bundler or dependency installation is required. Run `npm test` with Node.js 22 or later for the simulation tests. Vercel serves the same directory via `vercel.json`.
 
 The 3D renderer uses WebGL 2 and adapts its resolution. A simpler software renderer can display the same game when graphics acceleration is unavailable. Performance depends on the device and browser. Audio starts after interaction. Graphics, controls and loadout preferences are stored locally.
 

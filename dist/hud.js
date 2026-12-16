@@ -9,7 +9,7 @@ export class HUD{
   this.resize();this.reset()
  }
  resize(){
-  this.r=Math.min(1.6,devicePixelRatio);this.cv.width=innerWidth*this.r;this.cv.height=innerHeight*this.r
+  this.r=this.simple?Math.min(1,Math.max(.62,Math.sqrt(620000/(innerWidth*innerHeight)))):Math.min(1.6,devicePixelRatio);this.cv.width=innerWidth*this.r;this.cv.height=innerHeight*this.r
  }
  reset(){
   this.hit=0;this.kill=0;this.impact=0;this.message='';this.expiry=0;this.feed=[];this.award='';this.awardT=0
@@ -33,6 +33,8 @@ export class HUD{
   }
  }
  draw(m,view,mobile,hints,showScore){
+  const simple=view.software
+  if(this.simple!==simple){this.simple=simple;this.resize()}
   const c=this.c,r=this.r,p=m.me,t=m.time
   const u=Math.min(1.42,Math.max(.7,Math.min(innerWidth/1160,innerHeight/720)))
   const W=innerWidth/u,H=innerHeight/u,x=W/2,y=H/2,narrow=innerWidth<610,small=innerHeight<550
@@ -40,7 +42,7 @@ export class HUD{
   function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
   function txt(str,x,y,size=17,color=white,align='left',font='Barlow'){
    c.font=size+'px '+font;c.fillStyle=color;c.textAlign=align;c.textBaseline='middle'
-   c.shadowColor='#06131fbd';c.shadowBlur=3;c.shadowOffsetY=1;c.fillText(str,x,y)
+   c.shadowColor='#06131fbd';c.shadowBlur=simple?0:3;c.shadowOffsetY=1;c.fillText(str,x,y)
    c.shadowBlur=0;c.shadowOffsetY=0
   }
   function line(x,y,a,b,col,width=1){

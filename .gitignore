@@ -1,0 +1,4 @@
+.openai/
+node_modules/
+dist/PYC-gammble-offline.html
+dist/sw.js

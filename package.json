@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test match.test.mjs"
+    "test": "node --test match.test.mjs",
+    "build": "node build.mjs"
   }
 }

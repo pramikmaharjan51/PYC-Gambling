@@ -34,7 +34,20 @@ function meshData(mesh,fp){
    }
    rgb[j]=0xff000000|channel(0,.95)|channel(1,1)<<8|channel(2,1.07)<<16
  }
- const data={pos,uv:uv.array,rgb,tex}
+ // Consecutive triangles come from adjacent faces of one prop. Reject entire
+ // groups before transforming their vertices if they fall outside the view.
+ const clusters=[]
+ for(let first=0;first<pos.length;first+=288){
+   const last=Math.min(pos.length,first+288)
+   let l=Infinity,b=Infinity,n=Infinity,r=-Infinity,t=-Infinity,f=-Infinity
+   for(let i=first;i<last;i+=3){
+    l=Math.min(l,pos[i]);r=Math.max(r,pos[i])
+    b=Math.min(b,pos[i+1]);t=Math.max(t,pos[i+1])
+    n=Math.min(n,pos[i+2]);f=Math.max(f,pos[i+2])
+   }
+   clusters.push({x:(l+r)*.5,y:(b+t)*.5,z:(n+f)*.5,radius:Math.hypot(l-r,b-t,n-f)*.5,first,last})
+ }
+ const data={pos,uv:uv.array,rgb,tex,clusters}
  geometry.set(geo,data)
  return data
 }
@@ -43,13 +56,13 @@ export function raster(canvas){
  layer.id='software';layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none'
  canvas.after(layer)
  const c=layer.getContext('2d',{alpha:false,willReadFrequently:true})
- let w,h,image,screen,depth,fx,fy
+ let w,h,image,screen,depth,fx,fy,saved,baseDepth,viewKey,budget=238000
  function resize(){
   const ratio=innerWidth/innerHeight
-  h=bound(Math.round(Math.sqrt(238000/ratio)),264,780)
+  h=bound(Math.round(Math.sqrt(budget/ratio)),200,780)
   w=Math.round(h*ratio);layer.width=w;layer.height=h
   image=c.createImageData(w,h);screen=new Uint32Array(image.data.buffer)
-  depth=new Float32Array(w*h)
+  depth=new Float32Array(w*h);baseDepth=new Float32Array(w*h);saved=new Uint32Array(w*h);viewKey=null
  }
  resize()
  // Screen-space triangle with perspective-correct depth and UV interpolation.
@@ -102,13 +115,20 @@ export function raster(canvas){
  function mesh(o,camera,fp){
    const mat=o.material
    if(mat.transparent&&!(o.geometry.type==='RingGeometry'))return
-   const {pos,uv,rgb,tex}=meshData(o,fp),side=mat.side
+   const {pos,uv,rgb,tex,clusters}=meshData(o,fp),side=mat.side
    const e=matrix.multiplyMatrices(camera.matrixWorldInverse,o.matrixWorld).elements
    const sx=w*.5/fx,sy=h*.5/fy
    const c=mat.color
    const color=(0xff000000|(255*Math.sqrt(c.r))|(255*Math.sqrt(c.g))<<8|(255*Math.sqrt(c.b))<<16)>>>0
    const useMat=!o.geometry.attributes.color
-   for(let i=0,j=0;i<pos.length;i+=9,j++){
+   const factor=o.matrixWorld.getMaxScaleOnAxis(),fxr=Math.sqrt(1+sx*sx),fyr=Math.sqrt(1+sy*sy)
+   for(let g of clusters){
+    const z=-(e[2]*g.x+e[6]*g.y+e[10]*g.z+e[14]),radius=g.radius*factor
+    if(z+radius<clipPlane)continue
+    if(Math.abs(e[0]*g.x+e[4]*g.y+e[8]*g.z+e[12])>sx*z+radius*fxr)continue
+    if(Math.abs(e[1]*g.x+e[5]*g.y+e[9]*g.z+e[13])>sy*z+radius*fyr)continue
+    if(!fp&&z>6&&radius*fy/z<.65)continue
+    for(let i=g.first,j=i/9;i<g.last;i+=9,j++){
      let mask=31,back=false
      for(let a=0,k=i;a<15;a+=5,k+=3){
        const X=pos[k],Y=pos[k+1],Z=pos[k+2]
@@ -122,6 +142,7 @@ export function raster(canvas){
      let shade=useMat?color:rgb[j]
      if(back)clip(shade,tex,side)
      else triangle(tmp,0,5,10,shade,tex,side)
+    }
    }
  }
  const spots=[],p=new T.Vector3(),frustum=new T.Frustum()
@@ -130,8 +151,17 @@ export function raster(canvas){
    const proj=cam.projectionMatrix
    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(proj,cam.matrixWorldInverse))
    fx=proj.elements[0]*.5*w;fy=proj.elements[5]*.5*h
-   depth.fill(0)
+   if(!fp){
+     const key=cam.matrixWorld.elements.join()+','+fx+','+fy
+     if(key===viewKey){depth.set(baseDepth);screen.set(saved)}
+     else{
+       viewKey=key;depth.fill(0);screen.fill(0xffd9b888)
+       for(let o of scene.children)if(o.userData.fixed&&o.visible&&o.isMesh&&frustum.intersectsObject(o))mesh(o,cam,false)
+       baseDepth.set(depth);saved.set(screen)
+     }
+   }else depth.fill(0)
    scene.traverseVisible(o=>{
+    if(o.userData.fixed)return
     if(o.isMesh&&frustum.intersectsObject(o))mesh(o,cam,fp)
     if(o.isSprite&&o.material.blending===T.AdditiveBlending){
      o.getWorldPosition(p);p.project(cam)
@@ -140,7 +170,7 @@ export function raster(canvas){
    })
  }
  function draw(world,cam,first,eye){
-   screen.fill(0xffd9b888);spots.length=0
+   spots.length=0
    layer3d(world,cam,false);layer3d(first,eye,true)
    c.putImageData(image,0,0)
    for(const [x,y,r] of spots){
@@ -149,5 +179,8 @@ export function raster(canvas){
     c.fillStyle=flash;c.fillRect(x-r,y-r,r*2,r*2)
    }
  }
- return {draw,resize,layer}
+ function adapt(fps){
+  if(fps<12&&budget>130000){budget=125000;resize()}
+ }
+ return {draw,resize,layer,adapt}
 }

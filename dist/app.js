@@ -93,6 +93,7 @@ function openPanel(id,detail=''){
   html+='<br><h3>Graphics</h3>'+group('quality',['Low','Balanced','High'])
   html+='<h3>Camera motion</h3>'+group('motion',['Reduced','Full'])
   html+='<label class="control">Show frame rate<input data-toggle="fps" type="checkbox" '+(opts.fps?'checked':'')+'></label>'
+  if(location.protocol==='https:'||location.hostname==='127.0.0.1')html+='<a id="saveFile" href="PYC-gammble-offline.html" download>Save a standalone offline copy</a>'
  }else if(id==='pause'){
   html='<h3>'+arenas[opts.map].name+' &nbsp; / &nbsp; '+levels[opts.difficulty]+' bots</h3>'+results()
   button('Settings',()=>openPanel('settings'),true);button('Controls',()=>openPanel('controls'),true)
