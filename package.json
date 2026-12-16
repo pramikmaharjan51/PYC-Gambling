@@ -1,0 +1,8 @@
+{
+  "name": "pyc-gammble",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test match.test.mjs"
+  }
+}

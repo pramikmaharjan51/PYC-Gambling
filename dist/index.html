@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b141e">
+<meta name="description" content="Play PYC gammble, a first-person 4v4 team deathmatch in three original arenas inspired by Nepal.">
+<title>PYC gammble — Team Deathmatch</title>
+<link rel="icon" href="emblem.svg">
+<link rel="preload" href="assets/cover.webp" as="image">
+<link rel="preload" href="assets/display.woff" as="font" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <div class="cover"></div><div class="shade"></div><canvas id="weather"></canvas>
+  <header>
+   <img id="crest" src="emblem.svg" alt="PYC">
+   <nav aria-label="Main menu">
+    <button class="active" id="playTab" aria-current="page">Play</button>
+    <button data-open="loadout">Loadout</button>
+    <button data-open="controls">Controls</button>
+   </nav>
+   <aside>
+    <button id="sound" aria-label="Mute audio" title="Mute audio" data-icon="audio"></button>
+    <button data-open="settings" aria-label="Settings" title="Settings" data-icon="settings"></button>
+    <button id="fullscreen" aria-label="Fullscreen" title="Fullscreen" data-icon="expand"></button>
+   </aside>
+  </header>
+  <div class="intro">
+    <h1 aria-label="PYC gammble"><canvas id="title" width="1896" height="776"></canvas></h1>
+    <div id="mode"><span data-icon="crossed"></span>Team Deathmatch<i></i><strong>4v4</strong></div>
+    <div class="actions">
+      <button class="primary" id="start"><span data-icon="play"></span>Start Match</button>
+      <button id="rules" data-open="match"><span data-icon="tune"></span><span id="summary">Regular bots &nbsp; · &nbsp; First to 30</span></button>
+    </div>
+  </div>
+  <button class="location" data-open="match" title="Select arena"><span data-icon="pin"></span><div id="arenaName">Frostline<small>Himalayas, Nepal</small></div></button>
+</main>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+ <filter id="nightFilter" color-interpolation-filters="sRGB">
+   <feColorMatrix type="matrix" values=".14 .23 .08 0 -.08   .23 .66 .13 0 -.06   .17 .57 .12 0 -.02   0 0 0 1 0"/>
+ </filter>
+</svg>
+<div id="game" hidden>
+ <canvas id="scene" tabindex="-1" aria-label="Frostline first-person arena"></canvas><div id="vignette"></div><canvas id="hud"></canvas>
+ <div id="touch" hidden>
+   <div id="stick"><i></i></div>
+   <button data-touch="shoot" data-icon="fire" aria-label="Fire"></button>
+   <button data-touch="aim" data-icon="aim" aria-label="Aim"></button>
+   <button data-touch="jump" data-icon="jump" aria-label="Jump"></button>
+   <button data-touch="duck" data-icon="duck" aria-label="Crouch"></button>
+   <button data-touch="reload" data-icon="reload" aria-label="Reload"></button>
+   <button data-touch="swap" data-icon="swap" aria-label="Switch gun"></button>
+   <button data-touch="kit" data-icon="med" aria-label="Use gear"></button>
+   <button data-touch="pickup" hidden>Pick up</button>
+ </div>
+ <button id="pause" data-icon="pause" aria-label="Pause match" title="Pause (Esc)"></button>
+</div>
+<div id="loading" hidden><img src="emblem.svg" alt=""><b>Frostline</b><small>Preparing match</small><div></div></div>
+<dialog id="panel" aria-labelledby="heading">
+  <div class="panel-head"><h2 id="heading"></h2><button id="close" data-icon="close" aria-label="Close"></button></div>
+  <section id="pane"></section>
+  <footer id="foot"></footer>
+</dialog>
+<noscript>Enable JavaScript to play PYC gammble.</noscript>
+<script type="module" src="app.js"></script>
+</body></html>

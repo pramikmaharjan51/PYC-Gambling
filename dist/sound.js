@@ -1,0 +1,83 @@
+import {arms,clamp} from './match.js'
+export class AudioBus{
+ constructor(opt){this.opt=opt}
+ init(){
+  if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});return}
+  try{
+   const ac=this.ctx=new (window.AudioContext||window.webkitAudioContext)()
+   const limiter=ac.createDynamicsCompressor()
+   this.master=ac.createGain();this.master.connect(limiter);limiter.connect(ac.destination)
+   this.volume()
+   this.noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate)
+   let data=this.noise.getChannelData(0)
+   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+   let wind=ac.createBufferSource(),low=ac.createBiquadFilter()
+   wind.buffer=this.noise;wind.loop=true;low.type='lowpass';low.frequency.value=400
+   this.wind=ac.createGain();this.wind.gain.value=0;wind.connect(low).connect(this.wind).connect(this.master)
+   wind.start()
+  }catch{this.ctx=null}
+ }
+ volume(){
+  if(this.master)this.master.gain.setTargetAtTime(this.opt.muted?0:this.opt.volume/100,this.ctx.currentTime,.026)
+ }
+ ambience(on){if(this.wind)this.wind.gain.setTargetAtTime(on?.072:0,this.ctx.currentTime,.25)}
+ layer(mode,start,end,duration,amount,pan=0,offset=0){
+   const ac=this.ctx
+   if(!ac||this.opt.muted||!this.master||amount<.0005)return
+   const time=ac.currentTime+offset,amp=ac.createGain()
+   let src,out
+   if(mode==='noise'){
+    src=ac.createBufferSource();src.buffer=this.noise
+    out=ac.createBiquadFilter();out.type='lowpass';out.Q.value=.74
+    src.connect(out);src.start(time,Math.random()*.6)
+   }else{
+    src=ac.createOscillator();src.type=mode;out=src;src.start(time)
+   }
+   out.frequency.setValueAtTime(start,time);out.frequency.exponentialRampToValueAtTime(end,time+duration*.8)
+   amp.gain.setValueAtTime(.00001,time);amp.gain.linearRampToValueAtTime(amount,time+.003)
+   amp.gain.exponentialRampToValueAtTime(.0001,time+duration)
+   out.connect(amp)
+   if(pan&&ac.createStereoPanner){const node=ac.createStereoPanner();node.pan.value=clamp(pan,-1,1);amp.connect(node).connect(this.master)}
+   else amp.connect(this.master)
+   src.stop(time+duration+.01)
+ }
+ click(){this.layer('sine',930,450,.085,.095);this.layer('noise',3410,1050,.078,.13)}
+ event(type,d,p){
+   if(!this.ctx||this.opt.muted)return
+   const play=(...a)=>this.layer(...a)
+   if(type==='shot'||type==='step'){
+     const dist=Math.hypot(d.x-p.x,d.z-p.z)
+     if(type==='step'&&dist>10)return
+     const pan=dist?((d.x-p.x)*Math.cos(p.yaw)+(d.z-p.z)*Math.sin(p.yaw))/dist:0
+     const gain=dist?.4/(1+dist*.14):.93
+     if(type==='step'){
+      play('noise',720+Math.random()*300,190,.19,.42*gain,pan)
+      play('sine',102,43,.12,.18*gain,pan)
+      play('noise',4200,2200,.122,.086*gain,pan,.04)
+     }else{
+      const a=arms[d.arms[d.slot].id].voice*(.925+Math.random()*.115)
+      play('noise',dist?2200:7500,290,.31/a,.92*gain,pan)
+      play('triangle',221*a,32,.235/a,.57*gain,pan)
+      play('sine',94*a,28,.34/a,.46*gain,pan)
+      play('noise',1453,184,.65/a,.28*gain,-pan*.75,.087)
+     }
+   }
+   if(['swap','ready','loot','reload'].includes(type)){
+    play('noise',4500,700,.14,.26);play('noise',6120,1220,.1,.35,0,.099);play('triangle',540,140,.07,.11,0,.1)
+    if(type==='reload')play('noise',850,210,.45,.25,0,.32)
+    if(type==='loot')play('sine',520,800,.2,.14,0,.19)
+   }
+   if(type==='hit'){
+    play('triangle',d.head?1770:920,660,.105,.174)
+    if(d.kill){play('sine',620,620,.23,.22);play('sine',935,932,.34,.19,0,.092)}
+   }
+   if(type==='gear'||type==='spawn'||type==='respawn'){
+    play('sine',290,640,.24,.21);play('sine',690,963,.34,.125,0,.155)
+   }
+   if(type==='damage'||type==='land'){play('noise',580,200,.41,.5);play('sine',130,37,.18,.27)}
+   if(type==='end'){
+    const notes=d[0]>d[1]?[330,494,659,988]:[294,220,196,147]
+    notes.forEach((n,i)=>play('triangle',n,n,.88,.21,0,i*.15))
+   }
+ }
+}
