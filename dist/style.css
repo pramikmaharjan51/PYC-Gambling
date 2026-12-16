@@ -179,3 +179,16 @@ tr.player{color:var(--gold);background:#ffb53419}
 #arenaInfo{margin-top:12px}#roster{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #roster div{padding:9px;background:#ffffff0a;font:17px Barlow}
 @media(max-height:590px) and (orientation:landscape){#modes{margin-top:.3em}#modes button{padding:.39em}#offline{bottom:1%}.actions{margin-top:.95em}.intro{top:52%}}
+#mode b{font:inherit}#mode:hover,#showMap:hover{color:var(--gold)}
+#modes{gap:.37em}
+#modes button{font-size:.86em;padding:.8em .34em;letter-spacing:.045em;flex:1 0 auto}
+#showMap{position:absolute;right:72px;top:max(15px,env(safe-area-inset-top));height:40px;width:50px;background:#03121bbb;border:1px solid #ffffff40;font:15px Mono;letter-spacing:.05em}
+.chapterList{display:grid;gap:7px}
+.chapter{display:grid;grid-template-columns:50px 1fr auto;gap:12px;align-items:center;text-align:left;padding:12px;background:#ffffff06;border:1px solid var(--line);text-transform:uppercase;font:22px Barlow;letter-spacing:.04em}
+.chapter:disabled{opacity:.52;cursor:default}.chapter:not(:disabled):hover{background:#ffaa2a14;border-color:var(--gold)}
+.chapter small{display:block;color:#b7cbdc;font:13px Inter;text-transform:none;margin-top:2px}
+.chapter b,.chapter em{color:var(--gold);font:15px Mono;text-align:center}
+.chapter em{color:#aaebf9;font-size:13px}.fine{font:15px/1.48 Inter;color:#c6d4de;margin:16px 0}
+@media(max-width:620px){.chapter{grid-template-columns:30px 1fr auto;gap:7px;padding:10px 7px;font-size:18px}.chapter em,.chapter b{font-size:11px}.opts:has([data-key=map]){display:grid;grid-template-columns:1fr 1fr}}
+@media(max-height:590px){#showMap{height:34px;top:9px;right:55px}}
+

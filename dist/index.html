@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0b141e">
-<meta name="description" content="Play PYC gammble, a first-person 4v4 team deathmatch in three original arenas inspired by Nepal.">
-<title>PYC gammble — Team Deathmatch</title>
+<meta name="description" content="Play PYC gammble, a first-person 4v4 team deathmatch in four original arenas inspired by Nepal.">
+<title>PYC gammble — Campaign &amp; Multiplayer</title>
 <link rel="icon" href="emblem.svg">
 <link rel="preload" href="assets/cover.webp" as="image">
 <link rel="preload" href="assets/display.woff" as="font" crossorigin>
@@ -30,10 +30,10 @@
   </header>
   <div class="intro">
     <h1 aria-label="PYC gammble"><canvas id="title" width="1896" height="776"></canvas></h1>
-    <div id="mode"><span data-icon="crossed"></span>Team Deathmatch<i></i><strong>4v4</strong></div>
+    <button id="mode" data-open="match"><span data-icon="crossed"></span><b id="modeName">Team Deathmatch</b><i></i><strong>4v4</strong></button>
     <div class="actions">
       <button class="primary" id="start"><span data-icon="play"></span>Start Match</button>
-      <div id="modes"><button id="multiplayer" data-open="online">Multiplayer</button></div>
+      <div id="modes"><button data-open="match">Modes</button><button data-open="campaign">Campaign</button><button id="multiplayer" data-open="online">Multiplayer</button></div>
       <button id="rules" data-open="match"><span data-icon="tune"></span><span id="summary">Regular bots &nbsp; · &nbsp; First to 30</span></button>
     </div>
   </div>
@@ -58,6 +58,7 @@
    <button data-touch="kit" data-icon="med" aria-label="Use gear"></button>
    <button data-touch="pickup" hidden>Pick up</button>
  </div>
+ <button id="showMap" aria-label="Toggle map" title="Map (M)">MAP</button>
  <button id="pause" data-icon="pause" aria-label="Pause match" title="Pause (Esc)"></button>
 </div>
 <div id="loading" hidden><img src="emblem.svg" alt=""><b>Frostline</b><small>Preparing match</small><div></div></div>

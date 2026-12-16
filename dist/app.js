@@ -1,3 +1,5 @@
+import {journal,chapters,Story,persist,available,options} from './story.js'
+import {rules,ruleText,modeConfig} from './modes.js'
 import {Room,validateRoom} from './room.js'
 import {badge} from './sync.js'
 import {Match,input,arms,gear,levels,clamp,arenas,selectArena} from './match.js'
@@ -6,11 +8,16 @@ import {HUD} from './hud.js'
 import {AudioBus} from './sound.js'
 const $=id=>document.getElementById(id)
 const home=$('home'),game=$('game'),canvas=$('scene'),panel=$('panel'),pane=$('pane'),foot=$('foot')
-const opts={hero:0,map:1,vision:0,primary:2,kit:0,limit:30,difficulty:1,volume:70,muted:false,sensitivity:50,aimSense:72,touchSense:50,fov:72,quality:1,shadows:1,weather:0,day:0,music:24,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:1,fps:false}
+const progress=journal()
+const opts={mode:0,minutes:5,mod:0,route:0,hero:0,map:1,vision:0,primary:2,kit:0,limit:30,difficulty:1,volume:70,muted:false,sensitivity:50,aimSense:72,touchSense:50,fov:72,quality:1,shadows:1,weather:0,day:0,music:24,voice:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:1,fps:false}
 try{
  const prefs=JSON.parse(localStorage.getItem('pyc.preferences.1'))
  for(let key in opts)if(typeof prefs?.[key]===typeof opts[key])opts[key]=prefs[key]
 }catch{}
+Object.assign(opts,modeConfig(opts),{route:progress.route})
+if(!arenas[opts.map])opts.map=1
+if(!progress.complete[opts.mod-1])opts.mod=0
+let mapOpen=false,priorMap=null
 const audio=new AudioBus(opts),hud=new HUD($('hud'),opts)
 let showroom,view,match,state='home',page='',mouseLocked=false,held={},u=input(),mobile=matchMedia('(pointer:coarse)').matches
 let fpsStart=0,frames=0,samples=0,last=0,stickId=null,lookId=null,fireId=null,dragging=false,mx=0,my=0
@@ -20,13 +27,14 @@ const joystick=$('stick'),knob=joystick.firstElementChild
 for(const el of document.querySelectorAll('[data-icon]'))el.innerHTML=icon(el.dataset.icon)
 branding($('title'));flurry($('weather'),()=>state==='home')
 function preferences(){
- try{localStorage.setItem('pyc.preferences.1',JSON.stringify(opts))}catch{}
+ try{localStorage.setItem('pyc.preferences.1',JSON.stringify({...opts,map:priorMap??opts.map}))}catch{}
  game.classList.toggle('night',opts.vision===1)
  const arena=arenas[opts.map]
  $('arenaName').innerHTML=arena.name+'<small>'+arena.region+'</small>'
  $('loading').querySelector('b').textContent=arena.name
  canvas.setAttribute('aria-label',arena.name+' first-person arena')
- $('summary').innerHTML=levels[opts.difficulty]+' bots &nbsp; · &nbsp; First to '+opts.limit
+ $('summary').textContent=levels[opts.difficulty]+' bots · '+ruleText(opts)
+ $('modeName').textContent=rules[opts.mode].name
  $('sound').innerHTML=icon(opts.muted?'muted':'audio')
  $('sound').title=opts.muted?'Enable audio':'Mute audio'
  $('sound').setAttribute('aria-label',$('sound').title)
@@ -73,31 +81,59 @@ function openPanel(id,detail=''){
  const repeat=page===id&&panel.open
  page=id
  if(!repeat){audio.init();audio.click()}
- const titles={online:'Multiplayer',operators:'Characters',controls:'Controls',loadout:'Loadout',settings:'Settings',match:'Match settings',pause:'Match paused',end:match?.scores[0]===match?.scores[1]?'Draw':match?.scores[0]>match?.scores[1]?'Victory':'Defeat',error:'Unable to start'}
- $('heading').textContent=id==='pause'&&room?'Online · Match running':titles[id]
+ const story=match?.story
+ const titles={campaign:'Signal Lost',briefing:chapters[detail]?.title,online:'Multiplayer',operators:'Characters',controls:'Controls',loadout:'Loadout',settings:'Settings',match:'Game modes',pause:'Match paused',end:match?.scores[0]===match?.scores[1]?'Draw':match?.scores[0]>match?.scores[1]?'Victory':'Defeat',error:'Unable to start'}
+ $('heading').textContent=id==='end'&&story?(story.won?'Mission complete':'Time expired'):id==='pause'&&room?'Online · Match running':titles[id]
  let html=''
  foot.replaceChildren()
- if(id==='online'){
+ if(id==='campaign'){
+  html='<h3>Solo campaign · '+progress.complete.slice(0,4).filter(Boolean).length+' / 4 chapters</h3><div class="chapterList">'
+  chapters.forEach((chapter,i)=>{
+   const locked=!available(i,progress)
+   const status=locked?'Finish chapter '+i:progress.steps[i]?'Resume · '+(progress.steps[i]+1)+' / '+chapter.goals.length:progress.complete[i]?'Replay':'Play'
+   html+='<button class="chapter" data-chapter="'+i+'" '+(locked?'disabled':'')+'><b>'+(i===4?'SIDE':'0'+(i+1))+'</b><span>'+chapter.title+'<small>'+arenas[chapter.map].name+'</small></span><em>'+status+'</em></button>'
+  })
+  html+='</div><p class="fine">Checkpoints save in this browser. Field Notes is a combat-free exploration mission.</p>'
+  const awards=[progress.quiet?'Silent rescue':'',progress.complete[3]?'Summit':'',progress.complete[4]?'Cartographer':''].filter(Boolean)
+  if(awards.length)html+='<h3>Badges · '+awards.join(' · ')+'</h3>'
+ }else if(id==='briefing'){
+  const i=detail,c=chapters[i]
+  html='<h3>'+arenas[c.map].name+' · '+(i===4?'Exploration':'Chapter '+(i+1))+'</h3><p>'+c.brief+'</p>'
+  if(i===2&&!progress.steps[i])html+='<h3>Choose the recipient</h3>'+group('route',['Clinic<small>35 armor on spawn</small>','Scouts<small>Short route and radar</small>'])
+  html+='<p class="fine">Reward · '+c.reward+'<br>Follow the gold marker. Press M or tap Map to see the route.</p>'
+  button('Chapters',()=>openPanel('campaign'),true)
+  button(progress.steps[i]?'Resume mission':'Start mission',()=>{
+   if(i===2){progress.route=opts.route;persist(progress)}
+   start(options(i,progress))
+  })
+ }else if(id==='online'){
   html='<div id="entry"><label class="control">Call sign <input id="playerName" maxlength="12" value="Player" autocomplete="off"></label><button class="primary" id="createRoom">Create room</button><h3>Join a friend</h3><div class="join"><input id="codeInput" aria-label="Room code" maxlength="8" placeholder="ROOM CODE" autocomplete="off"><button class="secondary" id="joinRoom">Join</button></div></div>'
   html+='<div id="members" hidden><h3>Room code</h3><div class="join"><b id="invite"></b><button id="copyInvite" class="secondary">Copy link</button></div><p id="arenaInfo"></p><div id="roster"></div><button id="launch" class="primary" hidden>Start together</button></div>'
-  html+='<p id="roomStatus" role="status"></p><p id="roomNote">2–8 players · Friends with the code can join. The host selects the map and score limit under Start Match. Bots fill empty slots. Keep the host tab open. Rooms use a temporary relay. Direct connections use PeerJS signaling and may share network addresses with players.</p>'
+  html+='<p id="roomStatus" role="status"></p><p id="roomNote">2–8 players · Friends with the code can join. The host chooses rules and arena under Modes. Campaign upgrades are disabled. Bots fill empty slots. Keep the host tab open. Rooms use a temporary relay. Direct connections use PeerJS signaling and may share network addresses with players.</p>'
  }else if(id==='operators'){
   html='<div class="characters"><div id="stage"><canvas id="model" aria-label="Drag to rotate the 3D character"></canvas></div><div class="choices"><h3>Choose a character</h3>'+group('hero',['Ridge<small>Fur mantle · Braided beard</small>','Flint<small>Crimson mohawk · Shades</small>','Slate<small>Leather jacket · High collar</small>'])+'<div class="detailBtns"><button class="secondary" id="turn">Turn</button><button class="secondary" id="zoom">Zoom</button></div></div></div>'
  }else if(id==='loadout'){
   html='<h3>Primary weapon</h3>'+group('primary',arms.slice(0,4).map((w,i)=>silhouette(i)+w.name+'<small>'+w.type+'<br>'+w.size+' rounds</small>'),[0,1,2,3],'arms')
   html+='<h3>Equipment</h3>'+group('kit',gear.map(g=>'<span class="opt-icon">'+icon(g.icon)+'</span>'+g.name+'<small>'+g.desc+'</small>'))
+  html+='<h3>Solo upgrade</h3>'+group('mod',['Standard',...['Reserve<small>2 extra magazines</small>','Focus<small>Less spread</small>','Utility<small>One extra charge</small>'].filter((v,i)=>progress.complete[i])])
+  if(!progress.complete[2])html+='<p class="fine">Complete story chapters to unlock Reserve, Focus and Utility.</p>'
   html+='<p>You also carry the Lynx sidearm. Pickups replace your primary weapon or equipment until you respawn.</p>'
  }else if(id==='match'){
-  html='<p>4v4 Team Deathmatch<br>You and three bots face four rival bots. The first team to reach the target wins. After five minutes, the higher score wins.</p>'
+  html='<h3>Team Deathmatch</h3>'+group('mode',rules.slice(0,2).map(o=>o.short))
+  html+='<h3>Arcade</h3>'+group('mode',rules.slice(2).map(o=>o.name),[2,3])
+  html+='<p class="fine">'+rules[opts.mode].desc+'</p>'
+  if(opts.mode===1)html+='<h3>Match duration</h3>'+group('minutes',['2 min','5 min','10 min'],[2,5,10])
+  else if(opts.mode!==3)html+='<h3>Score limit</h3>'+group('limit',[15,30,50],[15,30,50])
   html+='<h3>Arena</h3>'+group('map',arenas.map(a=>a.name))
   html+='<h3>View</h3>'+group('vision',['Daylight','Night vision'])
-  html+='<h3>Enemy difficulty</h3>'+group('difficulty',levels)+'<h3>Score limit</h3>'+group('limit',[15,30,50],[15,30,50])
+  html+='<h3>Enemy difficulty</h3>'+group('difficulty',levels)
  }else if(id==='controls'){
-  const keys=listing([['W A S D','Move'],['Mouse / Arrows','Look around'],['Left click / F','Fire'],['Right click','Hold to aim'],['1 / 2 / Wheel','Switch weapon'],['R','Reload'],['E','Pick up gear or gun'],['Q','Use equipment'],['Shift / Space','Sprint / Jump'],['C','Crouch or slide while sprinting'],['Z','Toggle prone'],['Space near cover','Vault or climb'],['N','Toggle night vision'],['Tab / Esc','Scoreboard / Pause']])
+  const keys=listing([['W A S D','Move'],['Mouse / Arrows','Look around'],['Left click / F','Fire'],['Right click','Hold to aim'],['1 / 2 / Wheel','Switch weapon'],['R','Reload'],['E','Pick up gear or gun'],['Q','Use equipment'],['Shift / Space','Sprint / Jump'],['C','Crouch or slide while sprinting'],['Z','Toggle prone'],['Space near cover','Vault or climb'],['M','World map and inventory'],['N','Toggle night vision'],['Tab / Esc','Scoreboard / Pause']])
   const tips='<p>Move with the left stick. Push it forward to sprint. Drag on the right to look, or drag the fire button to aim while shooting. Tap the crosshair to zoom. Landscape orientation gives the best view.</p>'
   html=mobile?'<h3>Touch</h3>'+tips+'<h3>Keyboard & mouse</h3>'+keys:keys+'<br><h3>Touch</h3>'+tips
  }else if(id==='settings'){
   html='<h3>Audio & camera</h3>'+slider('volume','Sound volume',0,100,'%')+slider('music','Music',0,100,'%')+slider('sensitivity','Look sensitivity',5,100)+slider('aimSense','Aim sensitivity',10,150,'%')+slider('touchSense','Touch sensitivity',5,100)+slider('fov','Field of view',58,95,'°')
+  html+='<label class="control">Radio dialogue (local English voice)<input data-toggle="voice" type="checkbox" '+(opts.voice?'checked':'')+'></label>'
   html+='<br><h3>Graphics</h3>'+group('quality',['Low','Medium','High','Ultra'])
   html+='<h3>Shadows</h3>'+group('shadows',['Contact','Static','Dynamic'])
   html+='<h3>Lighting</h3>'+group('day',['Day','Dusk','Cycle'])
@@ -107,10 +143,21 @@ function openPanel(id,detail=''){
   html+='<label class="control">Show frame rate<input data-toggle="fps" type="checkbox" '+(opts.fps?'checked':'')+'></label>'
   if(!portable&&(location.protocol==='https:'||location.hostname==='127.0.0.1'))html+='<a id="saveFile" href="PYC-gammble-offline.html" download>Save a standalone offline copy</a>'
  }else if(id==='pause'){
-  html='<h3>'+arenas[opts.map].name+' &nbsp; / &nbsp; '+(room?'Room '+room.code:levels[opts.difficulty]+' bots')+'</h3>'+results()
+  html=story?'<h3>'+story.chapter.title+'</h3><p>'+story.summary+'</p><p class="fine">'+(story.step?'Checkpoint '+story.step+' · ':'')+'Mission '+(story.i+1)+' · '+arenas[opts.map].name+'</p>':'<h3>'+arenas[opts.map].name+' &nbsp; / &nbsp; '+(room?'Room '+room.code:levels[opts.difficulty]+' bots')+'</h3>'+results()
   button('Settings',()=>openPanel('settings'),true);button('Controls',()=>openPanel('controls'),true)
   button('Resume',resume)
   html+='<button id="quit" class="secondary" style="width:100%;margin-top:8px">Leave match</button>'
+ }else if(id==='end'&&story){
+  html='<h3>'+story.chapter.title+'</h3><p>'+(story.won?story.ending:'Resume at your last checkpoint and try again.')+'</p>'
+  if(story.won)html+='<p class="fine">'+(story.first?'Unlocked · '+story.chapter.reward:'Replay complete')+(story.bonus?' · Silent rescue':'')+'</p>'
+  if(story.saved===false)html+='<p>Storage unavailable. Keep this tab open to keep your progress.</p>'
+  button('Main menu',lobby,true)
+  button(story.won&&story.i<3?'Next chapter':story.won?'Chapters':'Retry',()=>{
+    lobby()
+    if(story.won&&story.i<3)openPanel('briefing',story.i+1)
+    else if(story.won)openPanel('campaign')
+    else start(options(story.i,progress))
+  })
  }else if(id==='end'){
   html='<h3>'+arenas[opts.map].name+' &nbsp; / &nbsp; Final scores</h3>'+results()
   button('Main menu',lobby,true);if(!room)button('Play again',start)
@@ -119,14 +166,16 @@ function openPanel(id,detail=''){
  }
  pane.innerHTML=html
  if(id==='online')wireRoom()
+ if(id==='campaign')for(const b of pane.querySelectorAll('[data-chapter]'))b.onclick=()=>openPanel('briefing',+b.dataset.chapter)
  if(id==='error')$('reason').textContent=detail
  if(id==='pause')$('quit').onclick=lobby
- if(!['pause','end'].includes(id))button(state==='paused'?'Back':id==='online'?'Back to menu':'Done',closePanel)
+ if(!['pause','end','briefing'].includes(id))button(state==='paused'?'Back':id==='online'?'Back to menu':'Done',closePanel)
  for(const b of pane.querySelectorAll('[data-key]'))b.onclick=()=>{
    opts[b.dataset.key]=Number(b.dataset.value);preferences();audio.click()
    for(let option of pane.querySelectorAll('[data-key="'+b.dataset.key+'"]')){
      const on=option===b;option.classList.toggle('selected',on);option.setAttribute('aria-pressed',on)
    }
+   if(b.dataset.key==='mode'){openPanel('match');return}
    if(b.dataset.key==='hero')showroom?.show()
    if(b.dataset.key==='quality'){opts.shadows=[0,1,2,2][opts.quality];preferences()
     for(const button of pane.querySelectorAll('[data-key="shadows"]')){
@@ -173,7 +222,7 @@ function pointer(){
  try{canvas.requestPointerLock()?.catch(()=>{})}catch{}
 }
 function clearControls(){
- held={};u=input();dragging=false;stickId=lookId=fireId=null
+ held={};u=input();mapOpen=false;dragging=false;stickId=lookId=fireId=null
  knob.style.transform='';document.querySelectorAll('.engaged').forEach(b=>b.classList.remove('engaged'))
 }
 function unlock(){if(document.pointerLockElement)document.exitPointerLock()}
@@ -187,6 +236,7 @@ function resume(){
 }
 function lobby(){
  disconnect()
+ if(priorMap!==null){opts.map=priorMap;priorMap=null;preferences()}
  dismiss();state='home';unlock();clearControls();game.hidden=true;home.hidden=false;audio.ambience(false);$('loading').hidden=true
 }
 function fault(e){
@@ -195,15 +245,17 @@ function fault(e){
 }
 function event(kind,d){
  room?.record(kind,d)
- view.event(kind,d);hud.event(kind,d,match.time);audio.event(kind,d,match.me)
+ view.event(kind,d);hud.event(kind,d,match.time);audio.event(kind,kind==='end'&&match.story?(match.story.won?[1,0]:[0,1]):d,match.me)
  if(kind==='end'){
   state='over';unlock();clearControls();audio.ambience(false);openPanel('end')
  }
 }
 async function start(config={},active=null){
  if(state==='loading'||state==='playing')return
- if(!active)config={}
- if(active){opts.map=config.map;preferences()}
+ if(!active&&!Number.isInteger(config.mission))config={}
+ if(active||Number.isInteger(config.mission)){
+  priorMap??=opts.map;opts.map=config.map;preferences()
+ }
  dismiss();clearControls();state='loading';home.hidden=true;game.hidden=false;$('loading').hidden=false
  audio.init();audio.click();canvas.focus();pointer()
  try{
@@ -217,7 +269,9 @@ async function start(config={},active=null){
   }
   view.reset();view.resize();hud.reset();hud.resize()
   if(active&&active!==room)return
-  match=new Match({...opts,...config},event);mobilePanel.hidden=!mobile
+  match=new Match({...opts,...config},event)
+  if(Number.isInteger(config.mission))new Story(match,config.mission,progress)
+  mobilePanel.hidden=!mobile
   if(active){
    active.attach(match,event)
    let then=performance.now()
@@ -234,6 +288,7 @@ async function start(config={},active=null){
   if(document.hidden)pause()
  }catch(e){fault(e)}
 }
+$('showMap').onclick=()=>{mapOpen=!mapOpen}
 $('start').onclick=start;$('pause').onclick=pause
 document.addEventListener('pointerlockchange',()=>{
  const before=mouseLocked
@@ -273,8 +328,10 @@ window.addEventListener('keydown',e=>{
  if(state!=='playing'||e.metaKey||e.altKey||e.ctrlKey)return
  e.preventDefault();held[e.code]=true
  if(e.repeat)return
+ if(match?.story?.intro&&e.code==='Space'){match.story.intro=0;return}
  switch(e.code){
   case 'Escape':case 'KeyP':pause();break
+  case 'KeyM':mapOpen=!mapOpen;break
   case 'KeyZ':u.prone=!u.prone;break
   case 'KeyN':opts.vision=1-opts.vision;preferences();audio.click();break
   case 'KeyR':action('reload');break
@@ -287,7 +344,7 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('keyup',e=>{held[e.code]=false;if(e.code==='KeyF')u.shoot=false})
 document.addEventListener('pointerdown',e=>{
- if(e.pointerType==='touch'){mobile=true;if(state==='playing')mobilePanel.hidden=false}
+ if(e.pointerType==='touch'){if(match?.story?.intro>0)match.story.intro=0;mobile=true;if(state==='playing')mobilePanel.hidden=false}
  else if(e.pointerType==='mouse'&&state==='home'){mobile=false}
 },{capture:true})
 function setStick(e){
@@ -339,11 +396,13 @@ function frame(now){
    }
    if(!mobile)u.duck=!!held.KeyC
    u.look=key('ArrowRight')-key('ArrowLeft');u.up=key('ArrowUp')-key('ArrowDown')
-   if(state==='playing')audio.update?.(match)
+   if(state==='playing')audio.update(match)
+   const s=match.story
+   if(s&&!s.intro&&s.voiced!==s.step){s.voiced=s.step;audio.radio(s.goal.line)}
    const ticks=room?0:Math.ceil(dt*90)
    for(let i=0;i<ticks&&!match.done;i++)match.tick(dt/ticks,u)
    view.render(match)
-   hud.draw(match,view,mobile,mouseLocked?'':'Mouse or arrows  Look    F  Fire    E  Pick up    P  Pause',held.Tab)
+   hud.draw(match,view,mobile,mouseLocked?'':'Mouse or arrows  Look    F  Fire    E  Pick up    P  Pause',held.Tab,mapOpen)
    if(mobile){
     const item=match.near
     pickBtn.hidden=!item
@@ -362,6 +421,7 @@ function disconnect(){
  room?.shutdown();room=null
 }
 function action(key){
+ if(match?.story?.intro>0){match.story.intro=0;return}
  if(room&&!room.host){
   if(room.replica&&room.replica.queue.length<6)room.replica.queue.push(key)
   return
@@ -393,7 +453,7 @@ function wireRoom(){
      div.textContent=p?p.name+(i===r.id?' (you)':'')+(i===0?' · Host':''):'Bot'
      get('roster').appendChild(div)
     }
-    get('arenaInfo').textContent=arenas[r.config.map]?.name+' · First to '+r.config.limit
+    get('arenaInfo').textContent=arenas[r.config.map]?.name+' · '+rules[r.config.mode]?.name+' · '+ruleText(r.config)
     fault(r.status)
    },
    start(settings,active){start(settings,active)},

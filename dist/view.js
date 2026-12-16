@@ -68,6 +68,8 @@ export async function initView(canvas,opt){
   body.userData.upper.add(light)
   scene.add(body,sh);squads.push({body,sh,light})
  }
+ const beacon=new T.Mesh(new T.RingGeometry(.94,1,60),new T.MeshBasicMaterial({color:0xffbc3c,side:T.DoubleSide,transparent:true,opacity:.91,depthWrite:false}))
+ beacon.rotation.x=-Math.PI/2;beacon.visible=false;scene.add(beacon)
  const store=[[],[]],pickups=new Map()
  function itemPrefab(item){
   if(store[item.kind][item.id])return store[item.kind][item.id]
@@ -181,11 +183,26 @@ export async function initView(canvas,opt){
   camera.position.set(p.x,p.y+p.eye+opt.motion*((.017*(1-a)*lift*bob)-land),p.z)
   camera.rotation.set(p.pitch+p.recoil+opt.motion*shake*.3,-p.yaw,opt.motion*(roll*.51+shake),'YXZ')
   camera.fov=2*Math.atan(Math.tan((opt.fov+p.run*5)*Math.PI/360)/mix(1,w.zoom,a))*180/Math.PI
+  const intro=m.story?.intro||0
+  first.visible=!intro
+  if(intro){
+   const q=m.story.target
+   const k=intro/2.7
+   camera.position.set(q.x+8+14*k,10+9*k,q.z+11+3*k)
+   camera.lookAt(q.x,0,q.z)
+  }
+  const goal=m.story?.target||m.zone
+  beacon.visible=!!goal&&!m.story?.won
+  if(beacon.visible){
+   beacon.position.set(goal.x,(goal.y||0)+.077,goal.z);beacon.scale.setScalar(goal.r||1.98)
+   beacon.material.color.setHex([0xffbc3c,0x43cfff,0xff6148,0xffffff][goal.owner||0])
+  }
   camera.updateProjectionMatrix()
   arena.update(dt,camera)
   weather.update(t,dt,camera,low)
   for(let i=0;i<7;i++){
     const u=m.units[i+1],slot=squads[i]
+    if(u.inactive){slot.body.visible=slot.sh.visible=false;continue}
     if(slot.body.userData.id!==u.hero){
       scene.remove(slot.body)
       slot.body.traverse(o=>o.geometry?.dispose())
@@ -223,7 +240,7 @@ export async function initView(canvas,opt){
       legs[j].position.y=Math.max(.817,legs[j].position.y)
       loadArms[j].rotation.x=.018*breathe+u.gunKick*.051-reload*(j?.2:.43)
     }
-    sh.position.set(u.x,.012,u.z);light.position.set(.143,1.44,-.855);light.visible=u.flash>0
+    sh.position.set(u.x,u.ground?u.y+.063:.063,u.z);light.position.set(.143,1.44,-.855);light.visible=u.flash>0
   }
   for(const [item,model] of pickups)if(!m.items.includes(item)){scene.remove(model);pickups.delete(item)}
   for(const item of m.items){
@@ -234,7 +251,7 @@ export async function initView(canvas,opt){
     scene.add(group);pickups.set(item,group)
    }
    let g=pickups.get(item)
-   g.visible=item.wait<=0&&((!low&&scale>=.7)||clear(p,item,p.eye,.97))
+   g.visible=(m.opt.mode!==2||item.kind===1)&&item.wait<=0&&((!low&&scale>=.7)||clear(p,item,p.eye,.97))
    g.children[0].position.y=.62+.071*Math.sin(2.7*t+item.z)
    g.children[0].rotation.y=t*1.32+item.x
   }

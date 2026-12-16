@@ -1,15 +1,16 @@
+import {modeConfig} from './modes.js'
 import {relay} from './relay.js'
 import {member,commands,capture,snapshot,Replica,guestOptions} from './sync.js'
 import {input} from './match.js'
 const pool='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const rand=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(v=>pool[v%pool.length]).join('')
-const prefix='pycg2-'
+const prefix='pycg3-'
 export const validateRoom=value=>/^[A-Z2-9]{8}$/.test(value)
 const safeSend=(c,data)=>{if(c?.open&&c.bufferSize<4){try{c.send(data)}catch{}}}
 export class Room{
  constructor(config,hook){
   this.host=!config.code;this.code=config.code||rand();this.hook=hook
-  this.config={map:config.map,difficulty:config.difficulty,limit:config.limit}
+  this.config={...modeConfig(config),map:config.map,difficulty:config.difficulty,limit:config.limit}
   this.profile=member(config)
   this.id=this.host?0:-1
   this.seats=Array(8).fill(null);this.links=new Map();this.fx=[];this.ready=new Set()

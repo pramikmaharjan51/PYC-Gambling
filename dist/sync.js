@@ -1,4 +1,5 @@
 // Authority lives on the host. Only input crosses the guest-to-host boundary.
+import {modeConfig,hill} from './modes.js'
 import {input,angle,clamp,arms} from './match.js'
 const keys='x y z vx vy vz yaw pitch eye hp armor protection marked gunKick recoil ads run bloom leg flash hurt slot kit uses swap reload kills deaths assists streak scanner slide'.split(' ')
 const round=v=>Math.round(v*1000)/1000
@@ -16,7 +17,7 @@ export function seatOrder(id){
 export function guestOptions(data,id){
  if(!data?.seats||![0,1,2,3].includes(data.map)||![15,30,50].includes(data.limit)||![0,1,2].includes(data.difficulty))throw Error('Incompatible match')
  const order=seatOrder(id)
- return {map:data.map,difficulty:data.difficulty,limit:data.limit,seats:order.map(j=>data.seats[j]?member(data.seats[j]):null),ids:order}
+ return {...modeConfig(data),map:data.map,difficulty:data.difficulty,limit:data.limit,seats:order.map(j=>data.seats[j]?member(data.seats[j]):null),ids:order}
 }
 export function commands(m,p,packet){
  if(!packet||p===m.me||!p.human||m.done||packet.life!==p.deaths)return
@@ -36,7 +37,7 @@ export function commands(m,p,packet){
  }
 }
 export function snapshot(m){
- return {t:'state',time:round(m.time),clock:round(m.clock),scores:m.scores.slice(),done:m.done,
+ return {t:'state',owner:m.zone?.owner,time:round(m.time),clock:round(m.clock),scores:m.scores.slice(),done:m.done,
   people:m.units.map(p=>[...keys.map(k=>round(p[k]||0)),p.ground?1:0,...p.arms.flatMap(w=>[w.id,w.ammo,w.stock])]),
   items:m.items.map(i=>[round(i.x),round(i.z),i.kind,i.id,round(i.wait),i.drop||0])}
 }
@@ -56,6 +57,10 @@ export class Replica{
   if(this.m.done||!s||s.t!=='state'||s.time<this.time||s.people?.length!==8||s.items?.length>50)return
   const m=this.m,order=this.order
   this.time=m.time=s.time;m.clock=s.clock
+  if(m.zone){
+   m.zone=hill(m)
+   m.zone.owner=this.id>3?[0,2,1,3][s.owner]||0:s.owner||0
+  }
   m.scores=this.id>3?[s.scores[1],s.scores[0]]:s.scores.slice()
   for(const p of m.units){
    const a=s.people[order[p.id]],n=keys.length

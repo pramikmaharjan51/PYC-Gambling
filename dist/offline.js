@@ -1,7 +1,15 @@
 // Only the hosted version runs this script. The portable file embeds every asset.
 const badge=document.getElementById('offline')
+const updating=!!navigator.serviceWorker?.controller
+let offerUpdate=false
 function status(text,ready=false){
- badge.textContent=text
+ if(offerUpdate&&ready){
+  badge.textContent='Update ready · Reload'
+  badge.tabIndex=0;badge.role='button'
+  badge.onclick=()=>location.reload()
+  badge.onkeydown=e=>{if(e.key==='Enter')location.reload()}
+  badge.style.cssText='cursor:pointer;pointer-events:auto;color:#ffc45f'
+ }else badge.textContent=text
  badge.classList.toggle('ready',ready)
  badge.hidden=false
 }
@@ -23,7 +31,7 @@ async function install(){
    }
    worker.postMessage('check-cache',[pipe.port2])
   }
-  navigator.serviceWorker.addEventListener('controllerchange',()=>check(navigator.serviceWorker.controller))
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{offerUpdate=updating;check(navigator.serviceWorker.controller)})
   const next=reg.installing
   if(next)next.addEventListener('statechange',()=>{
    if(next.state==='redundant'&&!reg.active)status('Offline save failed')

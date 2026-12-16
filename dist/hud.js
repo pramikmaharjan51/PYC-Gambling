@@ -1,4 +1,5 @@
-import {arms,gear,walls,arenas,TAU,clamp,clear} from './match.js'
+import {rules} from './modes.js'
+import {W as halfX,D as halfZ,arms,gear,walls,arenas,TAU,clamp,clear} from './match.js'
 import {profiles} from './design.js'
 const gold='#ffbd43',blue='#68d8ff',red='#ff705b',white='#f6f9ff',faint='#bfd0dc',ink='#06121cd9'
 const pad=n=>String(n).padStart(2,'0')
@@ -32,7 +33,7 @@ export class HUD{
    }
   }
  }
- draw(m,view,mobile,hints,showScore){
+ draw(m,view,mobile,hints,showScore,showMap){
   const simple=view.software
   if(this.simple!==simple){this.simple=simple;this.resize()}
   const c=this.c,r=this.r,p=m.me,t=m.time
@@ -54,6 +55,18 @@ export class HUD{
   }
   function arrow(s,col){
    c.beginPath();c.moveTo(0,-s);c.lineTo(s*.75,s*.8);c.lineTo(0,s*.43);c.lineTo(-s*.75,s*.8);c.closePath();c.fillStyle=col;c.fill()
+  }
+  const story=m.story,zone=m.zone,goal=story?.target||zone
+  const mark=zone?[gold,blue,red,white][zone.owner||0]:gold
+  const mode=m.opt.mode
+  if(story?.intro>0){
+   const a=clamp(story.intro*2,0,1)
+   c.save();c.globalAlpha=a
+   rect(0,0,W,H*.105,'#040b10');rect(0,H*.79,W,H*.21,'#040b10')
+   txt(arenas[m.opt.map].region.toUpperCase(),W*.055,H*.845,15,gold,'left','Mono')
+   txt(story.chapter.title.toUpperCase(),W*.055,H*.926,small?27:42,white,'left','Oswald')
+   txt(mobile?'TAP TO SKIP':'SPACE   SKIP',W*.948,H*.91,15,faint,'right','Mono')
+   c.restore();return
   }
   const scope=m.gun.id===2?clamp((p.ads-.5)*3,0,1):0,outer=Math.min(x,y)*.82
   if(scope>0){
@@ -89,20 +102,34 @@ export class HUD{
   const z=radarR/25
   c.scale(z,z);c.rotate(-p.yaw)
   c.translate(-p.x,-p.z)
-  for(let k=-25;k<=25;k+=5){line(-25,k,25,k,'#ffffff13',.18);line(k,-25,k,25,'#ffffff13',.18)}
+  function mapBase(){
+   if(m.opt.map===3){
+    rect(-37,-72,10,144,'#284e65')
+    for(let k of [0,32])rect(k-3,-72,6,144,'#405161')
+    for(let k of [-41,0,41])rect(-72,k-3,144,6,'#405161')
+   }
+   const pitch=m.opt.map===3?12:5
+   for(let k=-72;k<=72;k+=pitch){line(-72,k,72,k,'#ffffff14',.18);line(k,-72,k,72,'#ffffff14',.18)}
+  }
+  mapBase()
   for(let box of walls){
    rect(box.l,box.n,box.w,box.d,box.h>2?'#647886':'#3c5364')
    rect(box.l,box.n,box.w,.22,'#adc4d1')
   }
-  for(let item of m.items)if(item.wait<=0&&!item.drop){
+  for(let item of m.items)if(item.wait<=0&&!item.drop&&(mode!==2||item.kind)){
    rect(item.x-.45,item.z-.45,.9,.9,item.kind?'#4be7cb':gold)
   }
   for(let q of m.units.slice(1)){
+   if(q.inactive)continue
    if(q.team&&!m.scan&&q.marked<=0&&!clear(p,q,p.eye,q.eye-.3))continue
    c.save();c.translate(q.x,q.z);c.rotate(q.yaw)
    if(!q.team)arrow(1.69,blue)
    else{circle(0,0,1.45,'#401111');circle(0,0,1.12,red)}
    c.restore()
+  }
+  if(goal){
+   const d=Math.max(1,Math.hypot(goal.x-p.x,goal.z-p.z)/21)
+   circle(p.x+(goal.x-p.x)/d,p.z+(goal.z-p.z)/d,zone?3:2,mark,.73)
   }
   c.restore();c.save();c.rotate(-p.yaw);c.translate(0,-radarR+10);c.rotate(p.yaw)
   txt('N',0,0,14,white,'center');c.restore()
@@ -115,14 +142,24 @@ export class HUD{
   const y0=small?11:19
   c.save();c.translate(x,y0)
   if(narrow)c.scale(.82,.84)
+  if(story){
+   const clock=Math.ceil(m.clock)
+   const text=story.explore?'FIELD NOTES':'CHAPTER 0'+(story.i+1)+'   '+pad(Math.floor(clock/60))+':'+pad(clock%60)
+   rect(-156,0,312,45,ink)
+   txt(text+'     '+(story.won?story.goals.length:story.step+1)+'/'+story.goals.length,0,12,14,gold,'center','Mono')
+   txt(story.summary,0,32,18,white,'center')
+   if(story.goal.seconds)rect(-156,44,312*story.elapsed/story.goal.seconds,3,gold)
+  }else{
   rect(-130,0,260,44,ink)
   rect(-130,0,72,44,'#126c99a3');rect(58,0,72,44,'#a53733a3')
   rect(-130,44,72,3,'#0008');rect(58,44,72,3,'#0008')
-  rect(-130,44,72*m.scores[0]/m.opt.limit,3,blue);rect(130,44,-72*m.scores[1]/m.opt.limit,3,red)
+  const limit=zone?60:mode===1?Math.max(1,...m.scores):m.opt.limit
+  rect(-130,44,72*m.scores[0]/limit,3,blue);rect(130,44,-72*m.scores[1]/limit,3,red)
   txt(pad(m.scores[0]),-94,21,30,white,'center','Oswald');txt(pad(m.scores[1]),94,21,30,white,'center','Oswald')
   let seconds=Math.ceil(m.clock)
   txt(pad(Math.floor(seconds/60))+':'+pad(seconds%60),0,15,18,white,'center','Mono')
-  txt('FIRST TO '+m.opt.limit,0,34,13,gold,'center')
+  txt(mode===1?'TIMED TDM':zone?'HILL  /  60':(mode===2?'RUSH  /  ':'FIRST TO ')+m.opt.limit,0,34,13,gold,'center')
+  }
   c.restore()
   if(W>=510){
    const y1=y0+65,heading=(p.yaw/TAU*360+360)%360
@@ -138,6 +175,28 @@ export class HUD{
    txt(String(Math.round(heading)%360).padStart(3,'0'),0,4,17,gold,'center','Mono')
    c.restore()
   }
+  if(goal&&!story?.won){
+   const dist=Math.hypot(p.x-goal.x,p.z-goal.z)
+   const bearing=Math.atan2(goal.x-p.x,p.z-goal.z)-p.yaw
+   const angle=Math.atan2(Math.sin(bearing),Math.cos(bearing))
+   const loc=view.project(goal.x,(goal.y||0)+1.7,goal.z)
+   const sx=loc?clamp(loc.x/u,32,W-32):angle>0?W-36:36,sy=loc?clamp(loc.y/u-54,135,H-140):y
+   if(dist>2.25){
+    c.save();c.translate(sx,sy)
+    if(loc){c.rotate(Math.PI/4);rect(-7,-7,14,14,ink);rect(-5,-5,10,10,mark)}
+    else{c.rotate(Math.sign(angle)*Math.PI/2);arrow(11,mark)}
+    c.restore()
+    txt(Math.ceil(dist)+' m',sx,sy+20,16,white,'center')
+   }
+   if(zone){
+    rect(x-120,y0+90,240,25,ink)
+    txt(['CAPTURE','HOLDING','ENEMY HILL','CONTESTED'][zone.owner||0]+'    /    MOVES IN '+Math.ceil(35-t%35)+'s',x,y0+102,15,mark,'center')
+   }else if(t<story.lineUntil){
+    c.save();c.font=(small?14:17)+'px Barlow'
+    const s=story.goal.line,w=Math.min(W-12,c.measureText(s).width+35)
+    rect(x-w/2,y0+91,w,28,ink);txt(s,x,y0+105,small?14:17,white,'center');c.restore()
+   }
+  }
   if(!narrow&&(!mobile||!small)){
    let lineIndex=0
    for(let k of this.feed)if(k.expires>t){
@@ -149,6 +208,7 @@ export class HUD{
    }
   }
   for(let q of m.units.slice(1)){
+   if(q.inactive)continue
    let enemy=!!q.team
    if(!clear(p,q,p.eye,q.eye-.13))continue
    let loc=view.project(q.x,q.y+2.1,q.z)
@@ -158,7 +218,7 @@ export class HUD{
    c.save();c.translate(lx,ly);c.rotate(Math.PI);arrow(enemy?5:6,enemy?red:blue);c.restore()
    if(enemy&&Math.hypot(lx-x,ly-y)<152){
     rect(lx-24,ly-14,48,4,'#141e29cf')
-    rect(lx-24,ly-14,48*q.hp/100,4,q.protection>0?gold:red)
+    rect(lx-24,ly-14,48*q.hp/(q.maxHP||100),4,q.protection>0?gold:red)
    }
   }
   if(this.impact>t){
@@ -217,10 +277,28 @@ export class HUD{
    let msg=hints|| (t<10?'WASD  Move    Shift  Sprint    E  Pick up    1 / 2  Swap    Esc  Pause':'')
    if(msg)txt(msg,x,W<1240?H-107:H-48,14,white,'center','Mono')
   }
-  if(showScore){
+  if(showMap){
+   const side=Math.min(W-50,H-147,710),s=side/(2*halfX),top=y-side*.5
+   rect(0,0,W,H,'#030b12bb')
+   rect(x-side/2-16,top-47,side+32,side+112,'#0b1b29f7')
+   txt(arenas[m.opt.map].name.toUpperCase(),x-side/2,top-24,20,white)
+   txt('N   ↑',x+side/2,top-24,16,gold,'right','Mono')
+   c.save();c.translate(x,y);c.scale(s,s);c.beginPath();c.rect(-halfX,-halfZ,halfX*2,halfZ*2);c.clip()
+   rect(-halfX,-halfZ,halfX*2,halfZ*2,'#233747');mapBase()
+   for(const b of walls)rect(b.l,b.n,b.w,b.d,b.kind==='ladder'?gold:b.kind==='tree'?'#739282':'#96a8b2')
+   for(const a of m.items)if(a.wait<=0&&(mode!==2||a.kind))circle(a.x,a.z,3/s,a.kind?'#62edd7':gold)
+   for(const q of m.units){
+    if(q.inactive||q.team&&!m.scan&&q.marked<=0&&!clear(p,q))continue
+    c.save();c.translate(q.x,q.z);c.rotate(q.yaw);arrow((!q.id?9:6)/s,!q.id?white:q.team?red:blue);c.restore()
+   }
+   if(goal){circle(goal.x,goal.z,zone?zone.r:10/s,mark,2.5/s);circle(goal.x,goal.z,3/s,mark)}
+   c.restore()
+   txt(story?.summary||rules[mode].name,x,y+side/2+17,18,gold,'center')
+   txt(p.arms.map(a=>arms[a.id].name+' '+a.ammo+'/'+a.stock).join('    ·    ')+'    ·    '+gear[p.kit].name+' ×'+p.uses,x,y+side/2+41,16,white,'center')
+  }else if(showScore&&!story){
    const width=Math.min(W-38,454),l=x-width/2
    rect(l,y-181,width,362,'#071321f5')
-   txt('TEAM DEATHMATCH',l+22,y-146,24,gold)
+   txt(rules[mode].name.toUpperCase(),l+22,y-146,24,gold)
    txt('K       D       A',l+width-20,y-142,15,white,'right','Mono')
    m.units.forEach((q,i)=>{
     let py=y-105+i*34
