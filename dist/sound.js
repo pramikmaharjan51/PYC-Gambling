@@ -1,6 +1,6 @@
 import {arms,clamp} from './match.js'
 export class AudioBus{
- constructor(opt){this.opt=opt;this.beat=0;this.next=0;this.wildlife=0;this.bars=0;this.nextCall=0}
+ constructor(opt){this.opt=opt;this.beat=0;this.next=0;this.wildlife=0;this.bars=0;this.nextCall=0;this.sfx={};this.sfxReady={};this.sfxUrls={gunshot:'https://sfxmint.com/dl/impact-gunshot-08.mp3',shotgun:'https://sfxmint.com/dl/shotgun-01.mp3',sniper:'https://sfxmint.com/dl/sniper-shot-01.mp3',burst:'https://sfxmint.com/dl/automatic-gunfire-01.mp3',cock:'https://sfxmint.com/dl/gun-cocking-01.mp3',reload:'https://sfxmint.com/dl/mechanical-reload-08.mp3',empty:'https://sfxmint.com/dl/gun-dry-fire-01.mp3',bulletHit:'https://sfxmint.com/dl/bullet-impact-01.mp3',ricochet:'https://sfxmint.com/dl/bullet-ricochet-01.mp3',hitmarker:'https://sfxmint.com/dl/hitmarker-01.mp3',grenadePin:'https://sfxmint.com/dl/grenade-pin-01.mp3',explosion:'https://sfxmint.com/dl/impact-explosion-02.mp3',equip:'https://sfxmint.com/dl/mechanical-equip-02.mp3',footsteps:'https://sfxmint.com/dl/footsteps-concrete-20.mp3',radio:'https://sfxmint.com/dl/walkie-talkie-01.mp3'}}
  init(){
   if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});return}
   try{
