@@ -9,13 +9,13 @@ import {AudioBus} from './sound.js'
 const $=id=>document.getElementById(id)
 const home=$('home'),game=$('game'),canvas=$('scene'),panel=$('panel'),pane=$('pane'),foot=$('foot')
 const progress=journal()
-const opts={style:0,finish:0,mode:0,minutes:5,mod:0,route:0,hero:0,map:1,vision:0,primary:2,kit:0,limit:30,difficulty:1,volume:70,muted:false,sensitivity:50,aimSense:72,touchSense:50,fov:72,quality:1,shadows:1,weather:0,day:0,music:24,voice:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:1,fps:false}
+const opts={style:0,finish:0,mode:0,minutes:5,mod:0,route:0,hero:0,map:1,vision:0,primary:2,secondary:4,kit:0,limit:30,difficulty:1,volume:70,muted:false,sensitivity:50,aimSense:72,touchSense:50,fov:72,quality:1,shadows:1,weather:0,day:0,music:24,voice:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:1,fps:false}
 try{
  const prefs=JSON.parse(localStorage.getItem('pyc.preferences.1'))
  for(let key in opts)if(typeof prefs?.[key]===typeof opts[key])opts[key]=prefs[key]
 }catch{}
 Object.assign(opts,modeConfig(opts),{route:progress.route})
-for(const [key,max] of Object.entries({hero:2,map:3,vision:1,primary:3,kit:2,style:2,finish:2,mod:3,difficulty:2,quality:3,shadows:2,weather:2,day:2,motion:1}))
+for(const [key,max] of Object.entries({hero:2,map:3,vision:1,primary:3,secondary:5,kit:2,style:2,finish:2,mod:3,difficulty:2,quality:3,shadows:2,weather:2,day:2,motion:1}))
  if(!Number.isInteger(opts[key])||opts[key]<0||opts[key]>max)opts[key]=0
 if(![15,30,50].includes(opts.limit))opts.limit=30
 for(const [key,lo,hi] of [['sensitivity',5,100],['touchSense',5,100],['aimSense',10,150],['music',0,100],['volume',0,100],['fov',58,95]])opts[key]=clamp(opts[key],lo,hi)
