@@ -82,7 +82,7 @@ export class HUD{
    g.addColorStop(0,'#b1100600');g.addColorStop(1,'rgba(179,19,5,'+Math.min(.93,blood)+')')
    rect(0,0,W,H,g)
   }
-  const radarR=narrow?53:small?67:86,left=radarR+(small?16:29),top=radarR+(small?15:24)
+  const radarR=narrow?53:small?63:75,left=radarR+(small?16:29),top=radarR+(small?15:24)
   c.save();c.translate(left,top);circle(0,0,radarR,'#081722d9')
   circle(0,0,radarR,'#ccedffb0',1.5);circle(0,0,radarR*.54,'#afcde64f',1)
   c.save();c.beginPath();c.arc(0,0,radarR-1,0,TAU);c.clip()

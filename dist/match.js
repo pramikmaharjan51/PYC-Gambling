@@ -34,15 +34,15 @@ export function selectArena(index=0){
 for(let i of [-1,1]){
  wall(0,i*(D+.36),2*W+1,.72,forest?1.55:2.55,'rim')
  wall(i*(W+.36),0,.72,D*2,forest?1.55:2.55,'rim')
- wall(-i*12,i*16,8,6.5,5.6,'base',i>0?0:1,i>0?'01':'02')
- wall(i*16.7,i*12,7.6,8.5,4.7,'base',i>0?0:1,i>0?'03':'04')
+ wall(-i*12,i*16,forest?6.3:8,forest?5:6.5,forest?3.28:5.6,'base',i>0?0:1,i>0?'01':'02')
+ wall(i*16.7,i*12,forest?5.8:7.6,forest?6.45:8.5,forest?3.05:4.7,'base',i>0?0:1,i>0?'03':'04')
  wall(i*4.7,i*12.8,2.7,city?4.9:6.4,2.74,'cargo',i>0?0:1)
  wall(-i*5.2,i*9.2,forest?3.8:6.3,2.65,2.7,'cargo',i>0?2:3)
  wall(-i*8.95,i*5.6,1.65,1.65,1.63,'crate')
  wall(i*10.7,i*13.7,1.7,3.35,1.55,'crate')
  wall(-i*16.7,i*9.6,4.9,.78,1.14,'block')
  wall(i*19,i*2.7,city?2.7:6,city?5.2:2.72,2.67,'cargo',i>0?3:2)
- wall(i*10.8,-i*1.2,5.6,6.1,4.5,'base',2,i>0?'05':'06')
+ wall(i*10.8,-i*1.2,forest?4.3:5.6,forest?4.9:6.1,forest?2.4:4.5,'base',2,i>0?'05':'06')
  wall(i*14.6,-i*4.5,1.6,1.6,1.5,'crate')
  wall(i*19.5,-i*7,1.7,3.4,1.55,'crate')
  if(city)wall(i*3.7,i*3.8,3.8,1.6,1.61,'crate')
@@ -53,7 +53,12 @@ for(let i of [-1,1]){
  wall(-i*20.2,i*17,2.4,2.5,2.25,'crate')
 }
 if(forest){
- wall(0,0,2.45,2.6,2.76,'cargo',3)
+ wall(0,0,2.45,2.6,2.18,'cargo',3)
+ for(const dir of [-1,1]){
+   for(const [x,z,r] of [[-3.35,13,.39],[2.72,16.7,.31],[8.4,8.2,.43],[-13.95,5.3,.52],[-7.1,1.1,.42],[17.2,7.2,.33],[-.79,6.6,.24],[-21.2,3.2,.31],[-19.2,13.9,.41],[6.5,20,.46]]){
+     if(free(x*dir,z*dir,r+.45))wall(x*dir,z*dir,r*2,r*2,14,'tree')
+   }
+ }
  for(const k of [-1,1])wall(k*10.3,k*6,3.2,1.08,1.04,'block')
 }else if(city){
  for(const k of [-1,1])wall(k*2.8,0,1.7,2.6,1.14,'block')
@@ -128,13 +133,13 @@ const initial=[[1,19.5],[-6,16.3],[8.6,17],[1.7,13.2]]
 const fallback=[[.7,19.8],[-6,18],[8.8,19.4],[17.6,19.6],[-18.1,13.5],[-21.6,10.7],[21.9,11.1],[10.4,9.3],[2.4,16.9],[-11.7,11.6]]
 const names=['You','Alpine','Rook','Ghost','Viper','Onyx','Echo','Blaze']
 const spawnGear=[[1.2,14.6,1,0],[9,11.6,0,2],[-10.8,10.6,0,1],[19.7,6,1,1],[4.6,8,0,3],[-15,0,1,2],[0,4.35,0,0]]
-export function input(){return {x:0,z:0,shoot:false,aim:false,run:false,duck:false,jump:false,look:0,up:0}}
+export function input(){return {x:0,z:0,shoot:false,aim:false,run:false,duck:false,prone:false,jump:false,look:0,up:0}}
 export class Match {
  constructor(options={},event=()=>{}){
   this.opt={map:0,difficulty:1,limit:30,primary:0,kit:0,...options}
   selectArena(this.opt.map)
   this.notify=event;this.time=0;this.clock=300;this.scores=[0,0];this.done=false;this.scan=0
-  this.units=names.map((name,i)=>({name,id:i,team:i>>2,kills:0,deaths:0,streak:0,assists:0,x:0,y:0,z:0}))
+  this.units=names.map((name,i)=>({name:options.seats?.[i]?.name||name,id:i,team:i>>2,human:!i||!!options.seats?.[i],hero:options.seats?.[i]?.hero??(i?(i+1)%3:this.opt.hero||0),kills:0,deaths:0,streak:0,assists:0,x:0,y:0,z:0}))
   this.me=this.units[0]
   for(const unit of this.units)this.spawn(unit,true)
   this.items=[]
@@ -163,72 +168,85 @@ export class Match {
   Object.assign(p,{x,y:0,z,vx:0,vy:0,vz:0,yaw:Math.atan2(-x*.6,z),pitch:0,eye:1.6,hp:100,armor:0,
     protection:first?1.2:1.55,timer:0,reload:0,swap:0,delay:0,ads:0,gunKick:0,recoil:0,bloom:0,
     run:0,step:0,ground:true,leg:0,flash:0,hurt:0,lastHit:-20,marked:0,assistTime:-50,
-    slot:0,arms:[weapon(p.id?[0,1,0,3][num]:this.opt.primary),weapon(4)],kit:this.opt.kit,uses:1,
-    target:null,think:0,way:[],pathT:0,roam:0,burst:0,reaction:0,turn:random(.45,1.3),strafe:Math.random()<.5?-1:1})
+    slot:0,arms:[weapon(this.opt.seats?.[p.id]?.primary??(p.id?[0,1,0,3][num]:this.opt.primary)),weapon(4)],kit:this.opt.seats?.[p.id]?.kit??this.opt.kit,uses:1,
+    alert:null,target:null,think:0,way:[],pathT:0,roam:0,burst:0,reaction:0,turn:random(.45,1.3),strafe:Math.random()<.5?-1:1})
+  p.input=input();p.scanner=0;p.vault=null;p.slide=0;p.cd=0;p.lastDuck=false;p.assisters={}
   if(!p.id){this.near=null;this.scan=0}
  }
  get gun(){return this.me.arms[this.me.slot]}
- swap(which){
-  const p=this.me
+ tell(p,kind,data){
+  if(!p.id)this.notify(kind,data)
+  else if(p.human)this.privateEvent?.(p.id,kind,data)
+ }
+ nearby(p){
+  let best=null,min=2.15
+  for(const item of this.items){
+   if(item.wait>0)continue
+   const d=dist(p,item)
+   if(d<min&&clear(p,item,.85,.4)){best=item;min=d}
+  }
+  return best
+ }
+ swap(which,p=this.me){
   if(this.done||which===p.slot||p.swap>.08)return
   p.slot=which;p.swap=.32;p.reload=0;p.delay=Math.max(.23,p.delay);p.bloom=0
-  this.notify('swap',p)
+  this.tell(p,'swap',p.slot)
  }
  reload(p=this.me){
   const item=p.arms[p.slot],def=arms[item.id]
   if(!item.stock||item.ammo===def.size||p.reload>0||p.swap>0||this.done)return
   p.reload=def.reload
-  if(!p.id)this.notify('reload',def)
+  this.tell(p,'reload',def)
  }
- use(){
-  const p=this.me
-  if(!p.uses){this.notify('note','Find an equipment pickup');return}
-  if(p.kit===0){if(p.hp>=100){this.notify('note','Health full');return}p.hp=Math.min(p.hp+60,100)}
-  if(p.kit===1)this.scan=8
-  if(p.kit===2){if(p.armor>=50){this.notify('note','Armor full');return}p.armor=50}
-  p.uses--;this.notify('gear',p.kit)
+ use(p=this.me){
+  if(!p.uses){this.tell(p,'note','Find an equipment pickup');return}
+  if(p.kit===0){if(p.hp>=100){this.tell(p,'note','Health full');return}p.hp=Math.min(p.hp+60,100)}
+  if(p.kit===1){p.scanner=8;if(!p.id)this.scan=8}
+  if(p.kit===2){if(p.armor>=50){this.tell(p,'note','Armor full');return}p.armor=50}
+  p.uses--;this.tell(p,'gear',p.kit)
  }
- pickup(){
-  const item=this.near,p=this.me
+ pickup(p=this.me){
+  const item=p.id?this.nearby(p):this.near
   if(!item||item.wait>0||this.done)return
   if(item.kind===1){
-   p.kit=item.id;p.uses=1;this.notify('loot',gear[p.kit].name)
+   p.kit=item.id;p.uses=1;this.tell(p,'loot',gear[p.kit].name)
   }else{
    p.slot=0;p.arms[0]=weapon(item.id);p.reload=0;p.swap=.32;p.delay=.23
-   p.arms[1].stock=arms[4].size*4;this.notify('loot',arms[item.id].name+' + ammo')
+   p.arms[1].stock=arms[4].size*4;this.tell(p,'loot',arms[item.id].name+' + ammo')
   }
-  item.wait=item.drop?999:15;this.near=null
+  item.wait=item.drop?999:15;if(!p.id)this.near=null
  }
  hurt(p,from,amount,head=false){
   if(this.done||p.protection>0||p.team===from.team)return
   let damage=Math.max(1,Math.round(amount)),absorb=Math.min(p.armor,damage)
   p.armor-=absorb;p.hp=Math.max(0,p.hp-damage+absorb);p.hurt=.38;p.lastHit=this.time
-  if(!from.id){p.assistTime=this.time;this.notify('hit',{head,damage,kill:!p.hp})}
-  if(!p.id)this.notify('damage',Math.atan2(from.x-p.x,p.z-from.z))
+  if(from.human){p.assisters[from.id]=this.time;this.tell(from,'hit',{head,damage,kill:!p.hp})}
+  this.tell(p,'damage',Math.atan2(from.x-p.x,p.z-from.z))
   if(p.hp>0)return
   const wasMe=!p.id
   p.deaths++;from.kills++;from.streak++;this.scores[from.team]++
-  const assist=p.team===1&&from.id!==0&&this.time-p.assistTime<5
-  if(assist)this.me.assists++
-  this.notify('kill',{from,name:p.name,id:p.id,head,assist,weapon:from.arms[from.slot].id,pos:{x:p.x,y:p.y,z:p.z}})
+  const assisted=this.units.filter(q=>q!==from&&q.team===from.team&&this.time-p.assisters[q.id]<5)
+  for(const q of assisted)q.assists++
+  const assist=assisted.includes(this.me)
+  this.notify('kill',{from,name:p.name,id:p.id,head,assist,helpers:assisted.map(q=>q.id),weapon:from.arms[from.slot].id,pos:{x:p.x,y:p.y,z:p.z}})
   if(!wasMe && free(p.x,p.z,.16) && this.items.filter(b=>b.drop).length<8){
     this.items.push({x:p.x,y:0,z:p.z,kind:0,id:p.arms[0].id,drop:this.time+9,wait:0})
   }
   for(const u of this.units)if(u.target===p){u.target=null;u.think=0}
   if(this.scores[from.team]>=this.opt.limit){this.end();return}
   this.spawn(p)
-  if(wasMe)this.notify('respawn',from.name)
+  this.tell(p,'respawn',from.name)
  }
  end(){this.done=true;this.notify('end',this.scores)}
  shoot(p){
   const item=p.arms[p.slot],w=arms[item.id]
-  if(p.reload>0||p.delay>0||p.swap>0||!item.ammo||this.done)return
+  if(p.vault||p.reload>0||p.delay>0||p.swap>0||!item.ammo||this.done)return
   item.ammo--;p.protection=0;p.marked=1.5
   p.delay=w.delay+Math.max(-.014,p.delay);p.flash=.065;p.gunKick=1
   const level=p.team?this.opt.difficulty:1
   const burst=w.pellets||1,stability=1-p.ads*.81
   const speed=Math.hypot(p.vx,p.vz)
-  const spread=p.id?((.07-level*.017)+(burst>1?.044:0)):(w.spread*(burst>1?.66+stability*.34:stability)+p.bloom*.012*stability+(speed*.002+(p.ground?0:.035))*stability)
+  const spread=!p.human?((.07-level*.017)+(burst>1?.044:0)):(w.spread*(burst>1?.66+stability*.34:stability)+p.bloom*.012*stability+(speed*.002+(p.ground?0:.035))*stability)
   const harmed=new Map()
   for(let n=0;n<burst;n++){
     const d=Math.sqrt(Math.random())*spread,theta=random(0,TAU)
@@ -251,12 +269,15 @@ export class Match {
     }
     if(target){
       const entry=harmed.get(target)||[0,false]
-      entry[0]+=w.power*(critical?1.8:1)*(p.id?(.53+.08*level):1)
+      entry[0]+=w.power*clamp(1-Math.max(0,near-[24,14,50,7,16][item.id])*(burst>1?.052:.014),.37,1)*(critical?1.8:1)*(!p.human?(.53+.08*level):1)
       entry[1]||=critical;harmed.set(target,entry)
     }
     if(n===0||(!p.id&&n%3===0))this.notify('trace',{p,x:p.x+a*near,y:y+b*near,z:p.z+c*near,near,hit:!!target})
   }
-  if(!p.id){p.recoil+=w.kick*(1-.48*p.ads);p.bloom=Math.min(1.3,p.bloom+.32)}
+  if(p.human){p.recoil+=w.kick*(1-.48*p.ads);p.bloom=Math.min(1.3,p.bloom+.32)}
+  for(const listener of this.units)if(!listener.human&&p.team!==listener.team&&dist(listener,p)<18&&!listener.target){
+   listener.alert={x:p.x,y:0,z:p.z,ttl:this.time+2.8};listener.roam=0
+  }
   this.notify('shot',p)
   for(const [q,[amount,head]] of harmed)this.hurt(q,p,amount,head)
  }
@@ -275,11 +296,16 @@ export class Match {
    }
    let dx=0,dz=0,walking=3.45+level*.25
    if(p.target){
+    if(p.team!==p.target.team&&p.alert?.ttl!==this.time) {
+     const point={x:p.target.x,y:0,z:p.target.z,ttl:this.time+3.2}
+     p.alert=point
+     if(p.think>.116)for(const ally of this.units)if(!ally.human&&ally.team===p.team&&ally!==p&&dist(p,ally)<13)ally.alert=point
+    }
     let q=p.target, d=dist(p,q),yaw=Math.atan2(q.x-p.x,p.z-q.z)
     p.yaw+=angle(yaw-p.yaw)*Math.min(1,dt*10)
     p.pitch=Math.atan2(q.eye+q.y-.34-p.eye-p.y,d)
     if(p.turn<=0){p.turn=random(.6,1.6);p.strafe*=-1}
-    const closing=clamp((d-7)*.22,-.7,1)
+    const closing=p.hp<32||p.reload>0?-.95:clamp((d-7)*.22,-.7,1)
     dx=Math.sin(yaw)*closing+Math.cos(yaw)*p.strafe*.68
     dz=-Math.cos(yaw)*closing+Math.sin(yaw)*p.strafe*.68
     walking=2.3
@@ -293,6 +319,12 @@ export class Match {
      let candidates=this.units.filter(u=>u.team!==p.team)
      p.dest=candidates[Math.floor(random(0,candidates.length))]
      p.roam=random(3,6);p.pathT=0
+     if(p.alert?.ttl>this.time){p.dest=p.alert;p.roam=1.6}
+     if(p.hp<32){
+       const foe=p.dest
+       const cover=walls.filter(b=>b.h>1.3&&b.kind!=='rim'&&Math.hypot(b.x-p.x,b.z-p.z)<7).map(b=>({x:b.x+Math.sign(b.x-foe.x)*(b.w*.5+.72),z:b.z+Math.sign(b.z-foe.z)*(b.d*.5+.7),y:0})).find(q=>free(q.x,q.z)&&!clear(foe,q))
+       if(cover)p.dest=cover
+     }
      if(this.time<2.8){p.dest={x:[0,-13,13,1.5][p.id%4]*(p.team?-1:1),y:0,z:(p.team?-1:1)*4};p.roam=3.6}
     }
     if(p.pathT<=0){p.way=route(p,p.dest);p.pathT=random(.5,.88)}
@@ -320,7 +352,7 @@ export class Match {
    }
    p.vy-=19*dt;p.y+=p.vy*dt
    if(p.y<=ground){
-     if(p.vy< -3&&!p.id)this.notify('land')
+     if(p.vy< -3)this.tell(p,'land')
      p.y=ground;p.vy=0;p.ground=true
    }else p.ground=false
    const moved=dt*Math.hypot(p.vx,p.vz)
@@ -331,13 +363,36 @@ export class Match {
    p.yaw=angle(p.yaw+u.look*2.15*dt)
    p.pitch=clamp(p.pitch+u.up*1.65*dt,-1.36,1.36)
    const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
-   const running=u.run&&u.z>0&&!u.shoot&&!u.aim&&!u.duck
+   const running=u.run&&u.z>0&&!u.shoot&&!u.aim&&!u.duck&&!u.prone
+   p.cd=Math.max(0,p.cd-dt)
+   if(u.duck&&!p.lastDuck&&p.ground&&p.run>.65&&!p.cd){p.slide=.55;p.cd=1.05;p.slideX=s;p.slideZ=-c}
+   p.lastDuck=u.duck
+   p.slide=Math.max(0,p.slide-dt)
    p.run=mix(p.run,running?1:0,1-Math.exp(-dt*10))
-   p.eye=mix(p.eye,u.duck?1.03:1.6,1-Math.exp(-dt*15))
-   p.ads=mix(p.ads,u.aim&&!p.reload&&!p.swap?1:0,1-Math.exp(-dt*19))
-   if(u.jump&&p.ground){p.vy=7.02;p.ground=false}
+   p.eye=mix(p.eye,p.slide?.79:u.prone?.54:u.duck?1.03:1.6,1-Math.exp(-dt*15))
+   p.ads=mix(p.ads,u.aim&&!p.reload&&!p.swap&&!p.vault?1:0,1-Math.exp(-dt*19))
+   if(u.jump&&p.ground&&!p.vault){
+    const box=walls.find(b=>b.kind!=='rim'&&b.h>p.y+.4&&b.h<=p.y+2.4&&p.x+s*1.04>b.l&&p.x+s*1.04<b.r&&p.z-c*1.04>b.n&&p.z-c*1.04<b.s)
+    if(box&&u.z>.1){
+     const x=clamp(p.x+s*1.38,box.l+.31,box.r-.31),z=clamp(p.z-c*1.38,box.n+.31,box.s-.31)
+     if(!walls.some(b=>b!==box&&b.h>box.h&&x>b.l-.34&&x<b.r+.34&&z>b.n-.34&&z<b.s+.34)){
+      p.vault={t:0,x:p.x,z:p.z,y:p.y,toX:x,toZ:z,toY:box.h,duration:.26+.14*(box.h-p.y)}
+      p.slide=0;p.vx=p.vy=p.vz=0
+     }
+    }
+    if(!p.vault){p.vy=7.02;p.ground=false}
+   }
    u.jump=false
-   this.walk(p,u.x*c+u.z*s,u.x*s-u.z*c,(u.duck?2.3:running?7.35:4.9)*(1-.38*p.ads),dt)
+   if(p.vault){
+    const v=p.vault,t=v.t=Math.min(1,v.t+dt/v.duration)
+    const h=Math.min(1,t/.58),f=clamp((t-.41)/.59,0,1),curve=f*f*(3-2*f)
+    p.y=mix(v.y,v.toY,1-(1-h)**2)+.18*Math.sin(t*Math.PI)
+    p.x=mix(v.x,v.toX,curve);p.z=mix(v.z,v.toZ,curve)
+    if(t===1){p.vault=null;p.y=v.toY;p.ground=true;this.tell(p,'land')}
+    return
+   }
+   if(p.slide)this.walk(p,p.slideX,p.slideZ,3+p.slide*12,dt)
+   else this.walk(p,u.x*c+u.z*s,u.x*s-u.z*c,(u.prone?1.15:u.duck?2.3:running?7.35:4.9)*(1-.38*p.ads),dt)
    if(u.shoot)this.shoot(p)
  }
  tick(dt,u){
@@ -355,14 +410,15 @@ export class Match {
     if(!p.reload){
       const add=Math.min(arms[item.id].size-item.ammo,item.stock)
       item.stock-=add;item.ammo+=add
-      if(!p.id)this.notify('ready')
+      this.tell(p,'ready')
     }
    }else if(!item.ammo&&p.delay<=0){
      if(item.stock)this.reload(p)
-     else if(!p.id){let other=p.arms[1-p.slot];if(other.ammo||other.stock)this.swap(1-p.slot)}
+     else if(p.human){let other=p.arms[1-p.slot];if(other.ammo||other.stock)this.swap(1-p.slot,p)}
    }
-   if(p.id)this.updateBot(p,dt)
-   else this.updatePlayer(p,dt,u)
+   p.scanner=Math.max(0,p.scanner-dt)
+   if(!p.human)this.updateBot(p,dt)
+   else this.updatePlayer(p,dt,p.id?p.input:u)
    if(this.done)return
    for(let q of this.units)if(q!==p&&Math.abs(p.y-q.y)<1.45){
     const d=dist(p,q)
@@ -370,13 +426,11 @@ export class Match {
    }
   }
   this.near=null
-  let min=2.15
   for(let i=this.items.length-1;i>=0;i--){
    const item=this.items[i]
    if(item.drop&&(item.drop<=this.time||item.wait>0)){this.items.splice(i,1);continue}
    if(item.wait>0){item.wait-=dt;continue}
-   const d=dist(this.me,item)
-   if(d<min&&clear(this.me,item,.85,.4)){this.near=item;min=d}
   }
+  this.near=this.nearby(this.me)
  }
 }

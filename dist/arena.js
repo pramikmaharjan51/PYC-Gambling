@@ -1,10 +1,11 @@
+import {buildForest} from './woods.js'
 import * as T from './lib/three.module.min.js'
 import {Batch,paint,grain,V,glow} from './model.js'
 import {walls,arenas,TAU} from './match.js'
 const PI=Math.PI
 let seed=639
 function rnd(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
-function pavement(forest,city){
+function pavement(city){
  return paint(1536,1536,(c,w,h)=>{
    c.fillStyle='#e0e8ee';c.fillRect(0,0,w,h)
    // Wind-scoured snow over the old service road.
@@ -52,29 +53,16 @@ function pavement(forest,city){
     c.shadowBlur=8;c.fillRect(b.l,b.n,b.w,b.d)
    }
    c.restore()
-   if(forest||city){
+   if(city){
     c.globalCompositeOperation='multiply'
-    c.fillStyle=forest?'#b69360':'#d1b697'
+    c.fillStyle='#d1b697'
     c.fillRect(0,0,w,h)
     c.globalCompositeOperation='source-over'
-    if(forest){
-     for(let i=0;i<165;i++){
-       let x=rnd()*w,y=rnd()*h,r=rnd()*110+25
-       let d=c.createRadialGradient(x,y,0,x,y,r)
-       d.addColorStop(0,'#53642ca8');d.addColorStop(1,'#53642c00')
-       c.fillStyle=d;c.fillRect(x-r,y-r,r*2,r*2)
-     }
-     for(let i=0;i<8900;i++){
-       c.fillStyle=['#5a73348c','#efe0878f','#17160f73'][i%3]
-       c.fillRect(rnd()*w,rnd()*h,rnd()*6,2)
-     }
-    }else{
      c.fillStyle='#57513c48'
      for(let i=0;i<w;i+=64){
       c.fillRect(i,0,1,h)
       for(let j=(i%128)/2;j<h;j+=128)c.fillRect(i,j,64,1)
      }
-    }
    }
    let p=c.getImageData(0,0,w,h)
    for(let i=0;i<p.data.length;i+=4){
@@ -93,17 +81,17 @@ function placard(text,bg,ink,sub){
   for(let j=0;j<3100;j++){c.fillStyle=rnd()<.5?'#0002':'#fff2';c.fillRect(w*rnd(),h*rnd(),rnd()*4,rnd()*3)}
  })})
 }
-export function buildArena(scene,skyTex,settings){
+export function buildArena(scene,skyTex,settings,sheets){
  const forest=settings.map===1,city=settings.map===2,winter=!forest&&!city
  seed=639
  scene.background=new T.Color(0x8eb1d3)
- scene.fog=new T.FogExp2(forest?0xc9d8b1:city?0xffe7c1:0xbcd4e7,.013)
+ scene.fog=new T.FogExp2(forest?0x9baeb6:city?0xffe7c1:0xbcd4e7,forest?.025:.013)
  const skyG=new T.SphereGeometry(120,48,24)
  // Cylindrical panorama with mirrored edges. Keep the horizon behind the compound.
  let uv=skyG.attributes.uv
  for(let i=0;i<uv.count;i++){
    const u=uv.getX(i),v=uv.getY(i)
-   uv.setXY(i,u*2+.32,(v-.5)*(forest?1.44:2.3)+(forest?.235:city?.21:.32))
+   uv.setXY(i,u*(forest?3.25:2)+.32,(v-.5)*2.3+(forest?.336:city?.21:.32))
  }
  skyTex.wrapS=T.MirroredRepeatWrapping;skyTex.colorSpace=T.SRGBColorSpace
  const sky=new T.Mesh(skyG,new T.MeshBasicMaterial({map:skyTex,side:T.BackSide,fog:false,depthWrite:false}))
@@ -114,8 +102,13 @@ export function buildArena(scene,skyTex,settings){
  Object.assign(sun.shadow.camera,{left:-37,right:37,bottom:-37,top:37,near:1,far:108})
  sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00023;sun.shadow.normalBias=.028
  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;scene.add(sun)
- const snowColor=winter?0xf3faff:forest?0x604734:0xbf8663,steel=winter?0x3a4957:forest?0x434538:0x654344,dark=0x1b2634,yellow=0xf9ab29
- const floor=new T.Mesh(new T.PlaneGeometry(50,50),new T.MeshLambertMaterial({map:pavement(forest,city)}))
+ if(forest){
+  hemi.intensity=1.57;sun.intensity=2.54
+  buildForest(scene,sheets,rnd)
+  return {sky,sun,update(dt,cam){sky.position.copy(cam.position)}}
+ }
+ const snowColor=winter?0xf3faff:0xbf8663,steel=winter?0x3a4957:0x654344,dark=0x1b2634,yellow=0xf9ab29
+ const floor=new T.Mesh(new T.PlaneGeometry(50,50),new T.MeshLambertMaterial({map:pavement(city)}))
  floor.rotation.x=-PI/2;floor.renderOrder=1;floor.receiveShadow=false;scene.add(floor)
  let b=new Batch(),emit=new Batch(),far=new Batch()
  const luminosity=glow()
@@ -126,7 +119,7 @@ export function buildArena(scene,skyTex,settings){
    let m=new T.Mesh(new T.PlaneGeometry(width,height),texts.get(key))
    m.position.set(x,y,z);m.rotation.y=side;scene.add(m)
  }
- const palette=forest?[0x386555,0x985134,0x896431,0x898352]:city?[0x2b8394,0xcd533d,0xdba047,0x307d78]:[0x1e6392,0xaa3931,0xe19b28,0x3a736f]
+ const palette=city?[0x2b8394,0xcd533d,0xdba047,0x307d78]:[0x1e6392,0xaa3931,0xe19b28,0x3a736f]
  function hazard(x,y,z,length,dir){
   for(let j=-length/2+.13;j<length/2;j+=.32){
    b.box(x+(dir?0:j),y,z+(dir?j:0),.16,.25,.036,yellow,[0,dir?PI/2:0,-.44,'YXZ'])
@@ -137,7 +130,7 @@ export function buildArena(scene,skyTex,settings){
    const main=palette[col],side=d>w
    function box(u,y,v,a,f,g,c,rot=[]){b.box(x+u,y,z+v,a,f,g,c,rot)}
    if(kind==='rim'){
-     box(0,h/2,0,w,h,d,forest?0x74553a:city?0xc08968:0x7c8b98)
+     box(0,h/2,0,w,h,d,city?0xc08968:0x7c8b98)
      box(0,h-.16,0,w+.04,.28,d+.04,steel)
      box(0,h+.02,0,w+.08,.1,d+.08,snowColor)
      const l=side?d:w
@@ -182,7 +175,7 @@ export function buildArena(scene,skyTex,settings){
    }
    if(kind==='base'){
      const accent=col===2?0xb67520:main
-     box(0,h*.5,0,w,h,d,forest?0xaa865e:0xbdc6c9)
+     box(0,h*.5,0,w,h,d,0xbdc6c9)
      box(0,.67,0,w+.07,1.34,d+.07,steel)
      box(0,1.52,0,w+.075,.38,d+.075,accent)
      box(0,h-.51,0,w+.08,.66,d+.08,accent)
@@ -230,21 +223,6 @@ export function buildArena(scene,skyTex,settings){
    if(kind==='cargo'){
     const length=side?d:w,across=side?w:d
     const par=(u,y,v,dx,dy,dz,c)=>side?box(v,y,u,dz,dy,dx,c):box(u,y,v,dx,dy,dz,c)
-    if(forest){
-      // Stacks of cut timber in the logging yard.
-      const count=Math.round(across/.53),rows=Math.round(h/.55)
-      par(0,h/2,0,length-.2,h-.18,across-.2,0x553b25)
-      for(let r=0;r<rows;r++)for(let j=0;j<count;j++){
-       const a=across*((j+.5)/count-.5),y=(r+.5)*h/rows
-       const x0=side?x+a:x,z0=side?z:z+a
-       const axis=side?[PI/2,0,0]:[0,0,PI/2],rad=Math.min(across/count,h/rows)*.5
-       const size=length+rnd()*.15
-       b.tube(x0,y,z0,rad,size,[0x774427,0x623e27,0x97613a][(r+j)%3],axis,9)
-       b.tube(x0,y,z0,rad*.82,size+.016,0xd7a45d,axis,9)
-      }
-      for(let k of [-1,1])par(k*length*.32,h*.5,0,.135,h+.06,across+.07,steel)
-      continue
-    }
     par(0,h/2,0,length,h,across,main)
     for(let k of [-1,1]){
      const f=across/2*k,end=length/2*k
@@ -332,22 +310,10 @@ export function buildArena(scene,skyTex,settings){
      for(let l of [-1,0,1])emit.box(x-k*.17,7.24,z+l*.47,.028,.49,.39,0xffecbf)
    }
  }
- if(forest){
-   for(const wall of walls){
-     if(wall.kind==='rim')continue
-     for(let j=0;j<48;j++){
-       const r=rnd(),v=j%2?1:-1
-       const x=j%4<2?wall.l+r*wall.w:wall.x+v*(wall.w*.5+r*.39)
-       const z=j%4<2?wall.z+v*(wall.d*.5+r*.39):wall.n+r*wall.d
-       const h=.11+rnd()*.37
-       b.box(x,h*.34,z,.055,h,.045,[0x6f7e31,0x49521f,0x9b9943][j%3],[r-.5,r*6,rnd()-.5])
-     }
-   }
- }
- for(let i=0;i<(forest?110:70);i++){
+ for(let i=0;i<70;i++){
    let a=rnd()*TAU,sr=29+rnd()*11,x=Math.sin(a)*sr,z=Math.cos(a)*sr
    if(Math.abs(x)<25&&Math.abs(z)<25)continue
-   const h=(4+rnd()*7)*(forest?1.65:1)
+   const h=(4+rnd()*7)
    if(city){
      far.tube(x,h*.32,z,.18,h*.68,0x634028)
      for(let j=0;j<4;j++)far.orb(x+rnd()*3-1.5,h*(.51+j*.1),z+rnd()*3-1.5,4,3.4,4,[0x445d2b,0x517035,0x699541,0x84a848][j],[],6)
@@ -356,8 +322,8 @@ export function buildArena(scene,skyTex,settings){
    far.tube(x,h*.36-1,z,.2,h*.91,dark)
    for(let j=0;j<3;j++){
     let size=(1-j*.19)*h*.219
-    far.tube(x,h*(.26+.18*j),z,size,h*.42,forest?0x1f422b:0x31464b,[],8,0)
-    far.tube(x,h*(.30+.18*j),z,size*.87,h*.39,forest?[0x345c2e,0x476c30,0x65813b][j]:0xc4d4e2,[],8,0)
+    far.tube(x,h*(.26+.18*j),z,size,h*.42,0x31464b,[],8,0)
+    far.tube(x,h*(.30+.18*j),z,size*.87,h*.39,0xc4d4e2,[],8,0)
    }
  }
  const metal=new T.MeshLambertMaterial({vertexColors:true,map:grain()})
@@ -371,7 +337,7 @@ export function buildArena(scene,skyTex,settings){
  scene.add(snow)
  return {sky,sun,update(t,camera){
    sky.position.copy(camera.position)
-   snow.visible=winter&&settings.quality!==0
+   snow.visible=winter&&!settings.weather&&settings.quality!==0
    if(!snow.visible)return
    let attr=snowGeo.attributes.position
    for(let i=0;i<flakes.length;i+=3){

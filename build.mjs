@@ -21,7 +21,7 @@ const worker=read('worker.template.js','utf8')
 const revision=digest.update(worker).digest('hex').slice(0,16)
 write(dest+'sw.js','const revision='+JSON.stringify(revision)+',files='+JSON.stringify(files)+'\n'+worker)
 const imports={}
-const panoramas=Object.fromEntries(arenas.map(({sky})=>[sky,asset('assets/'+sky+'.webp')]))
+const panoramas=Object.fromEntries([...arenas.map(a=>a.sky),'surfaces','needles'].map(key=>[key,asset('assets/'+key+'.webp')]))
 for(const file of files.filter(f=>f.endsWith('.js')&&f!=='offline.js')){
  let js=asText(file)
  // Map ESM dependencies to embedded modules, preserving live exports and lazy loading.
@@ -31,9 +31,9 @@ for(const file of files.filter(f=>f.endsWith('.js')&&f!=='offline.js')){
    return before+q+'pyc/'+key+q
  })
  if(file==='view.js'){
-   const lookup="'assets/'+arenas[opt.map].sky+'.webp'"
+   const lookup="'assets/'+name+'.webp'"
    if(!js.includes(lookup))throw Error('Update panorama embedding')
-   js=js.replace(lookup,()=>JSON.stringify(panoramas)+'[arenas[opt.map].sky]')
+   js=js.replace(lookup,()=>JSON.stringify(panoramas)+'[name]')
  }
  imports['pyc/'+file]=data('text/javascript',js)
 }

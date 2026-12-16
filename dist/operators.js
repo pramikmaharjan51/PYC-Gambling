@@ -1,16 +1,21 @@
+import {form,wardrobe} from './characters.js'
 import * as T from './lib/three.module.min.js'
 import {Batch,grain} from './model.js'
 import {arms} from './match.js'
 const PI=Math.PI,ax=[PI/2,0,0],side=[0,0,PI/2]
 const shadow=0x10171f,rubber=0x20272e,alloy=0x465461,edge=0x6b7781,hinge=0x2d3740,canvas=0x35424b
 const accents=[0xf5aa29,0x25c9c0,0xeee8d6,0xfd5124,0xf9bd4f]
-export function materials(){
+export function materials(sheets={}){
  const map=grain(true)
- return {view:new T.MeshPhongMaterial({vertexColors:true,map,specular:0x55606c,shininess:24}),
+ return {
+ jacket:new T.MeshPhongMaterial({vertexColors:true,map,specular:0x292827,shininess:14,side:T.DoubleSide}),
+ skin:new T.MeshPhongMaterial({vertexColors:true,map,specular:0x241d18,shininess:11,side:T.DoubleSide}),
+ fabric:new T.MeshLambertMaterial({map:sheets.camo||map,vertexColors:true}),
+ view:new T.MeshPhongMaterial({vertexColors:true,map,specular:0x55606c,shininess:24}),
  suit:new T.MeshLambertMaterial({vertexColors:true,map}),flat:new T.MeshBasicMaterial({vertexColors:true})}
 }
 // Original first-person props, all in camera space. Forward is local -Z.
-export function prop(id,mats){
+export function prop(id,mats,hero=2){
  const root=new T.Group(),b=new Batch(),hands=new Batch(),glint=new Batch()
  const tint=accents[id],compact=id===4,long=id===2,heavy=id===3
  const body=[0x3a4752,0x263139,0xb9b6a6,0x69453b,0x343e46][id]
@@ -73,7 +78,7 @@ export function prop(id,mats){
   b.tube(0,.215,.012,.029,.042,alloy,[],16)
   b.tube(.051,.158,.012,.026,.036,alloy,side,16)
  }else{
-  const zz=-.026
+  const zz=-.076
   box(0,.086,zz,.091,.027,.144,shadow,[],.006)
   box(0,.097,zz,.078,.014,.13,alloy,[],.004)
   const l=.054
@@ -91,11 +96,21 @@ export function prop(id,mats){
   glint.box(0,.088,.1807,.035,.005,.002,tint)
  }
  const wrist=compact?-.048:-Math.max(.26,len*.59)
- const glove=0x222c35
+ const outfit=wardrobe[hero]
+ const glove=[0x533c2d,0x221f22,0x353335][hero]
  // Cloth sleeves, cuffs and curled gloved fingers.
- hands.line([-.425,-.49,.23],[-.106,-.112,wrist+.07],.106,canvas,14,.74)
+ const sleeve=new Batch()
+ const from=new T.Vector3(-.465,-.464,.23),to=new T.Vector3(-.106,-.112,wrist+.07),dir=to.clone().sub(from),reach=dir.length()
+ const rotation=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())
+ const cloth=hero===0?0xd7bfa0:outfit.sleeve
+ form(sleeve,[[0,.105],[reach*.31,.112],[reach*.47,.104],[reach*.53,.108],[reach*.56,.098],[reach*.63,.102],[reach*.72,.09],[reach*.78,.094],[reach*.86,.079],[reach*.96,.078],[reach,.066]],cloth,18,hero===1?.011:.052,from.toArray(),rotation)
+ for(const [where,size,shade] of [[.726,.098,inkShade()],[.75,.1,hero===1?0xaf3532:0x3f3931],[.775,.097,inkShade()],[.885,.088,0x1c1a18]]){
+   const a=from.clone().lerp(to,where),e=from.clone().lerp(to,where+.02)
+   hands.line(a.toArray(),e.toArray(),size,shade,18)
+ }
+ function inkShade(){return 0x1e2022}
  hands.line([-.159,-.168,wrist+.127],[-.109,-.104,wrist+.058],.091,rubber,14,.94)
- hands.line([-.148,-.158,wrist+.108],[-.139,-.145,wrist+.098],.092,tint,14)
+ hands.line([-.148,-.158,wrist+.108],[-.139,-.145,wrist+.098],.092,hero===0?0xaa8145:hero===1?0xb53023:0x4b4842,14)
  hands.orb(-.07,-.059,wrist,.155,.151,.201,glove,[0,-.19,.2],16)
  for(let i=0;i<4;i++){
    let z=wrist-.064+i*.039
@@ -103,69 +118,16 @@ export function prop(id,mats){
    hands.orb(-.086,-.041,z,.093,.078,.054,0x39434b,[],12)
    hands.orb(-.11,-.037,z,.038,.035,.035,shadow)
  }
- hands.orb(-.073,.003,wrist+.047,.065,.067,.147,0x36414a,[.4,.1,0],14)
- hands.orb(-.069,.023,wrist+.002,.061,.052,.07,glove)
+ hands.orb(-.073,.003,wrist+.047,.065,.067,.147,glove,[.4,.1,0],14)
+ hands.orb(-.069,.023,wrist+.002,.061,.052,.07,hero===1?outfit.skin:glove,[],14)
+ for(let i=0;i<6;i++)hands.line([-.106,.003,wrist-.011+i*.012],[-.089,.018,wrist-.014+i*.012],.0022,0x726e63,6)
+ for(let j=0;j<4;j++)hands.orb(-.12,-.038,wrist-.058+j*.037,.032,.04,.035,0x242524,[],9)
  hands.line([.17,-.31,.34],[.035,-.127,.102],.105,canvas,14,.77)
  hands.orb(.012,-.114,.076,.147,.139,.149,glove)
  root.add(b.build(mats.view),glint.build(mats.flat))
- const arm=hands.build(mats.suit);root.add(arm)
+ const arm=hands.build(mats.jacket);arm.add(sleeve.build(hero===0?mats.fabric:mats.jacket));root.add(arm)
  root.userData={arm,aimY:compact?.109:long?.158:.14,tip:-len-.1}
  return root
-}
-export function soldier(team,mats){
- const rig=new T.Group(),upper=new T.Group(),legs=[],shins=[]
- const cloth=team?0x6a4442:0x3a5366,vest=team?0x473939:0x283541,accent=team?0xe8432b:0x1da9df
- const b=new Batch(),lit=new Batch()
- // Shoulder yoke and layered winter vest.
- b.orb(0,1.199,.02,.595,.752,.42,cloth)
- b.box(0,1.25,0,.486,.48,.39,vest,[],.068)
- b.box(0,1.22,.218,.374,.47,.19,rubber,[],.05)
- b.box(0,1.24,.298,.34,.33,.08,cloth,[],.03)
- for(let i=0;i<3;i++)b.box(0,1.16+i*.07,.344,.31,.027,.019,vest)
- b.tube(0,.97,0,.248,.1,shadow,[],12)
- b.orb(0,1.47,0,.46,.173,.42,vest)
- b.orb(0,1.635,-.05,.343,.397,.35,shadow)
- b.orb(0,1.74,-.051,.414,.279,.435,vest,[],12)
- b.box(0,1.696,-.134,.368,.16,.292,shadow,[],.052)
- b.box(0,1.696,-.161,.333,.112,.286,0xd68226,[],.041)
- lit.box(0,1.707,-.305,.208,.018,.008,0xffb74a)
- b.box(0,1.59,-.172,.213,.132,.127,rubber,[],.027)
- b.box(0,1.84,-.194,.114,.057,.1,alloy)
- b.box(0,1.65,.119,.29,.096,.084,accent)
- lit.box(0,1.338,.345,.271,.049,.015,accent)
- for(let s of [-1,1]){
-  b.orb(s*.19,1.648,-.036,.078,.211,.171,hinge)
-  b.box(s*.153,1.387,.036,.083,.214,.402,rubber,[],.022)
-  b.orb(s*.277,1.356,0,.227,.279,.24,cloth)
-  b.line([s*.262,1.347,-.014],[s*.297,1.154,-.134],.113,cloth,9,.9)
-  b.line([s*.279,1.34,-.04],[s*.291,1.26,-.094],.122,accent,9)
-  b.line([s*.29,1.165,-.115],[s<0?.1:.165,1.36,s<0?-.513:-.3],.088,cloth,9,.8)
-  b.orb(s<0?.1:.165,1.36,s<0?-.513:-.3,.157,.182,.195,shadow)
-  b.box(s*.17,1.106,-.19,.133,.208,.112,hinge,[],.02)
-  b.box(s*.235,.97,0,.124,.17,.17,rubber,[],.02)
- }
- b.box(.143,1.416,-.37,.104,.14,.598,shadow)
- b.box(.143,1.445,-.489,.109,.09,.366,alloy)
- b.box(.143,1.487,-.29,.07,.117,.154,rubber)
- b.tube(.143,1.437,-.747,.039,.224,shadow,ax,8)
- b.line([-.185,1.38,.235],[-.247,1.863,.308],.009,0x29303c,5)
- upper.add(b.build(mats.suit),lit.build(mats.flat))
- rig.add(upper)
- for(let i of [-1,1]){
-  let leg=new T.Group(),shin=new T.Group(),th=new Batch(),calf=new Batch()
-  th.line([0,0,0],[0,-.414,.01],.144,cloth,10,.78)
-  th.box(i*.081,-.22,.04,.122,.201,.204,vest,[],.02)
-  th.tube(0,-.31,0,.122,.054,rubber)
-  calf.line([0,.02,0],[0,-.34,.017],.12,cloth,9,.75)
-  calf.orb(0,0,-.069,.183,.185,.13,hinge)
-  calf.tube(0,-.263,.02,.117,.185,rubber)
-  calf.box(0,-.372,-.048,.206,.14,.32,shadow,[],.036)
-  shin.add(calf.build(mats.suit));leg.add(th.build(mats.suit),shin)
-  leg.position.set(i*.145,.88,0);shin.position.y=-.435
-  legs.push(leg);shins.push(shin);rig.add(leg)
- }
- rig.userData={upper,legs,shins}
- return rig
 }
 export function pickup(kind,id,mat){
  let g=new Batch(),c=kind?[0x37d4ad,0x5acbff,0x65a8ff][id]:accents[id]

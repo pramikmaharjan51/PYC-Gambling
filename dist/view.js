@@ -1,8 +1,10 @@
+import {atmosphere} from './atmosphere.js'
 import {raster} from './raster.js'
 import * as T from './lib/three.module.min.js'
 import {buildArena} from './arena.js'
-import {materials,prop,soldier,pickup} from './operators.js'
-import {glow,V} from './model.js'
+import {soldier} from './characters.js'
+import {materials,prop,pickup} from './operators.js'
+import {glow,V,paint} from './model.js'
 import {arms,clamp,mix,clear,arenas} from './match.js'
 
 const streakGeo=new T.BoxGeometry(1,1,1),dot=V(),zAxis=V(0,0,1)
@@ -23,13 +25,32 @@ export async function initView(canvas,opt){
  softMode(!renderer)
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(72,1,.045,180)
  const first=new T.Scene(),eye=new T.PerspectiveCamera(58,1,.025,4)
- const [texture]=await Promise.all([new T.TextureLoader().loadAsync('assets/'+arenas[opt.map].sky+'.webp'),document.fonts.load('30px Oswald'),document.fonts.load('16px Mono')])
- const arena=buildArena(scene,texture,opt)
+ const load=name=>new T.TextureLoader().loadAsync('assets/'+name+'.webp')
+ const [texture,surfaces,needles]=await Promise.all([load(arenas[opt.map].sky),load('surfaces'),load('needles'),document.fonts.load('30px Oswald'),document.fonts.load('16px Mono')])
+ const tile=(source,x,y,w,h,repeat=true)=>{
+  const img=source.image
+  let map=paint(Math.round(img.width*w),Math.round(img.height*h),(ctx,dw,dh)=>{
+   ctx.drawImage(img,img.width*x,img.height*y,w*img.width,h*img.height,0,0,dw,dh)
+  },repeat)
+  map.anisotropy=4
+  if(repeat)map.wrapS=map.wrapT=T.MirroredRepeatWrapping
+  return map
+ }
+ const sheets={
+  bark:tile(surfaces,.008,.51,.484,.48),rock:tile(surfaces,.508,.008,.486,.484),
+  ground:tile(surfaces,.008,.008,.484,.484),camo:tile(surfaces,.51,.51,.48,.48),
+  bough:tile(needles,0,0,1,.58,false),grass:tile(needles,0,.586,1,.414,false)
+ }
+ const arena=buildArena(scene,texture,opt,sheets)
+ const weather=atmosphere(scene,arena,opt)
  for(const child of scene.children)child.userData.fixed=true
- const mats=materials(),lamp=new T.DirectionalLight(0xffe4c2,2.9),rim=new T.DirectionalLight(0x94cfff,1.5)
+ const mats=materials(sheets),lamp=new T.DirectionalLight(0xffe4c2,2.9),rim=new T.DirectionalLight(0x94cfff,1.5)
  lamp.position.set(-3,4,-5);rim.position.set(-4,1,3)
  first.add(new T.HemisphereLight(0xcde5ff,0x7489a0,1.65),lamp,rim)
- const props=arms.map((_,i)=>prop(i,mats))
+ const reflection=texture.clone()
+ reflection.mapping=T.EquirectangularReflectionMapping;reflection.needsUpdate=true
+ const steel=new T.MeshStandardMaterial({map:mats.view.map,vertexColors:true,metalness:.48,roughness:.57,envMap:reflection,envMapIntensity:.63})
+ const props=arms.map((_,i)=>prop(i,mats,opt.hero))
  first.add(...props)
  const flare=glow()
  const flashMat=new T.SpriteMaterial({map:flare,color:0xffac43,blending:T.AdditiveBlending,depthWrite:false,transparent:true})
@@ -39,7 +60,7 @@ export async function initView(canvas,opt){
  const shade=new T.MeshBasicMaterial({map:flare,color:0x0a1526,transparent:true,opacity:.93,depthWrite:false})
  const squads=[]
  for(let i=1;i<8;i++){
-  const body=soldier(i>3,mats)
+  const body=soldier(i>3,mats,(i+1)%3)
   const sh=new T.Mesh(new T.PlaneGeometry(1.48,1.46),shade)
   sh.rotation.x=-Math.PI/2
   const light=new T.Sprite(flashMat);light.scale.setScalar(.6)
@@ -67,7 +88,7 @@ export async function initView(canvas,opt){
  let scale=1,lastQuality=opt.quality
  function adapt(fps){
    if(low){software.adapt(fps);return}
-   if(opt.quality===2)return
+   if(opt.quality>=2)return
    let next=scale
    if(fps<13){softMode(true);return}
    else if(fps<34)next=Math.max(.44,scale*.82)
@@ -78,15 +99,17 @@ export async function initView(canvas,opt){
    let w=innerWidth,h=innerHeight
    if(opt.quality!==lastQuality){scale=1;lastQuality=opt.quality;softMode(false)}
    software?.resize()
-   let budget=[480000,1640000,2900000][opt.quality]
+   let budget=[460000,1440000,2580000,4200000][opt.quality]
    const scaled=scale*Math.min(devicePixelRatio,Math.sqrt(budget/(w*h)))
    renderer?.setPixelRatio(Math.max(scaled,Math.min(1,300/h)))
    renderer?.setSize(w,h,false)
    camera.aspect=eye.aspect=w/h
    eye.fov=w<h?Math.min(100,58*Math.pow(h/w,.49)):58
    camera.updateProjectionMatrix();eye.updateProjectionMatrix()
-   if(renderer)renderer.shadowMap.enabled=opt.quality!==0&&scale>=.7
-   arena.sun.shadow.needsUpdate=true
+   weather.quality(renderer)
+   for(const g of props)g.children[0].material=opt.quality>1?steel:mats.view
+   if(renderer)renderer.toneMapping=opt.quality>1?T.ACESFilmicToneMapping:T.NoToneMapping
+   if(renderer)renderer.toneMappingExposure=1.12
  }
  resize()
  function burst(pos,n,mat,velocity=2.5,scale=.028){
@@ -101,6 +124,12 @@ export async function initView(canvas,opt){
   if(kind==='land')land=.077
   if(kind==='damage')shake=.032
   if(kind==='respawn'){shake=land=roll=0}
+  if(kind==='shot'&&!d.id&&opt.quality>0){
+    const start=V(.17,-.14,-.41).applyQuaternion(camera.quaternion).add(camera.position)
+    const casing=new T.Mesh(streakGeo,bright)
+    casing.scale.set(.013,.026,.012);casing.position.copy(start)
+    scene.add(casing);effects.push({o:casing,t:.8,v:V(1.4+Math.random(),1.2,.35).applyQuaternion(camera.quaternion)})
+  }
   if(kind==='kill'){
     const {x,y,z}=d.pos
     burst(V(x,y+.91,z),18,d.id<4?frost:pink,3.25,.082)
@@ -153,21 +182,53 @@ export async function initView(canvas,opt){
   camera.fov=2*Math.atan(Math.tan((opt.fov+p.run*5)*Math.PI/360)/mix(1,w.zoom,a))*180/Math.PI
   camera.updateProjectionMatrix()
   arena.update(dt,camera)
+  weather.update(t,dt,camera,low)
   for(let i=0;i<7;i++){
-    const u=m.units[i+1],{body,sh,light}=squads[i]
+    const u=m.units[i+1],slot=squads[i]
+    if(slot.body.userData.id!==u.hero){
+      scene.remove(slot.body)
+      slot.body.traverse(o=>o.geometry?.dispose())
+      slot.body=soldier(u.team,mats,u.hero);slot.body.userData.upper.add(slot.light);scene.add(slot.body)
+    }
+    const {body,sh,light}=slot
     const visible=(!low&&scale>=.7)||clear(p,u,p.eye,1.86)||clear(p,u,p.eye,.46)||Math.hypot(p.x-u.x,p.z-u.z)<4
     body.visible=sh.visible=visible
+    const cast=opt.shadows===2&&!low
+    if(body.userData.casts!==cast){
+     body.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=cast})
+     body.userData.casts=cast
+    }
     if(!visible)continue
     const moving=Math.min(1,Math.hypot(u.vx,u.vz)/3.5),gait=Math.sin(u.leg)
     body.position.set(u.x,u.y,u.z);body.rotation.y=-u.yaw
-    let {upper,legs,shins}=body.userData
-    upper.position.y=.031*Math.sin(u.leg*2)*moving+.004*Math.sin(2*t+i)
-    upper.rotation.x=-.026*moving+u.gunKick*.035
-    upper.rotation.z=Math.cos(u.leg)*.044*moving+.03
+    const duck=clamp((1.6-u.eye)/.58,0,1)
+    const collapsed=clamp((1-u.eye)/.45,0,1)
+    body.scale.y=1-duck*.26-collapsed*.27
+    body.rotation.x=-.25*collapsed
+    body.rotation.z=u.hurt*.17
+    let {upper,legs,shins,feet,arms:loadArms,head,tool}=body.userData
+    const breathe=Math.sin(2*t+i)
+    upper.position.y=.018*Math.sin(u.leg*2)*moving+.004*breathe-.006
+    upper.rotation.x=-.048*moving+u.gunKick*.026+.026-duck*.101+u.hurt*.134
+    upper.rotation.z=Math.cos(u.leg)*.041*moving
+    upper.rotation.y=.053*gait*moving
+    head.rotation.x=u.pitch*.53+.04*breathe
+    head.rotation.y=-upper.rotation.y*.8+.036*Math.sin(1.27*t+i)
+    const reload=u.reload?Math.sin(Math.PI*u.reload/arms[u.arms[0].id].reload):0
+    tool.position.z=u.gunKick*.024+.08*reload
+    tool.rotation.x=.04*u.gunKick-.29*reload
+    tool.position.y=.005*breathe-.06*reload
     for(let j=0;j<2;j++){
-      const phase=j?gait:-gait
-      legs[j].rotation.x=.16+phase*.62*moving
-      shins[j].rotation.x=-.16-.65*Math.max(0,phase)*moving
+      const phase=j?gait:-gait,step=Math.cos(u.leg)*(j?1:-1)
+      const knee=Math.max(0,-step)
+      legs[j].rotation.x=.14+(j?.06:-.06)+phase*.54*moving
+      shins[j].rotation.x=-.27-.62*knee*moving
+      feet[j].rotation.x=-legs[j].rotation.x-shins[j].rotation.x-.27*moving*knee
+      const lift=.05*moving*knee
+      legs[j].position.y=.403*Math.cos(legs[j].rotation.x)+.383*Math.cos(legs[j].rotation.x+shins[j].rotation.x)+.1+lift
+      // Keep hips close to the pelvis as the foot swings through.
+      legs[j].position.y=Math.max(.817,legs[j].position.y)
+      loadArms[j].rotation.x=.018*breathe+u.gunKick*.051-reload*(j?.2:.43)
     }
     sh.position.set(u.x,.012,u.z);light.position.set(.143,1.44,-.855);light.visible=u.flash>0
   }
@@ -198,13 +259,16 @@ export async function initView(canvas,opt){
   for(let g of props)g.visible=g===gun&&!scoped
   const swap=Math.sin(Math.PI*p.swap/.32),reload=p.reload?Math.sin(Math.PI*p.reload/w.reload):0
   const blend=1-a,sway=blend*bob
+  const vault=p.vault?Math.sin(p.vault.t*Math.PI):0
+  const sprintRoll=p.slide*.38+vault*.32
   const x=blend*(.194+step*.012*bob+roll*.9*opt.motion)+reload*.036
-  const y=mix(-.199, -gun.userData.aimY,a)+lift*.008*sway+Math.sin(t*1.83)*.003*blend-.1*reload-.25*swap-recoil*.004-land*.46*opt.motion
+  const y=mix(-.199, -gun.userData.aimY,a)+lift*.008*sway+Math.sin(t*1.83)*.003*blend-.1*reload-.25*swap-.19*vault-recoil*.004-land*.46*opt.motion
   const z=-.485+recoil*.063-p.run*.05+blend*step*.012*bob
   gun.position.set(x,y,z)
-  gun.rotation.set(.022*blend+recoil*.052-reload*.37-p.run*.24-swap*.52,.143*blend+p.run*.31+swap*.25-reload*.27,-.055*blend+.79*reload+p.run*.19+roll+step*sway*.022)
-  gun.userData.arm.position.y=-.186*reload
-  gun.userData.arm.position.z=reload*.196
+  gun.rotation.set(.022*blend+recoil*.052-reload*.37-p.run*.24-swap*.52,.143*blend+p.run*.31+swap*.25-reload*.27,-.055*blend+.79*reload+p.run*.19+roll+step*sway*.022+sprintRoll)
+  const style=[.19,.14,.22,.12,.086][m.gun.id]
+  gun.userData.arm.position.y=-style*reload
+  gun.userData.arm.position.z=reload*(.114+style*.48)+(m.gun.id===3?.075*Math.sin(reload*7):0)
   gun.userData.arm.rotation.z=reload*-.22
   fire.visible=!scoped&&p.flash>.014;spark.intensity=fire.visible?.49:0
   fire.position.set(0,.01,gun.userData.tip).applyQuaternion(gun.quaternion).add(gun.position)
@@ -222,9 +286,10 @@ export async function initView(canvas,opt){
      }
    })
    for(const resource of resources)resource.dispose()
+   reflection.dispose();steel.dispose();mats.view.dispose()
    arena.sun.shadow.dispose()
    software?.layer.remove()
    renderer?.dispose()
  }
- return {resize,event,project,render,reset,adapt,dispose,map:opt.map,get software(){return low}}
+ return {resize,event,project,render,reset,adapt,dispose,map:opt.map,hero:opt.hero,get software(){return low}}
 }

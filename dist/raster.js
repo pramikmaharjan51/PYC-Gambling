@@ -11,7 +11,7 @@ function texture(map){
  const w=canvas.width=img.width,h=canvas.height=img.height
  const c=canvas.getContext('2d',{willReadFrequently:true})
  c.drawImage(img,0,0)
- const tex={w,h,mirror:map.wrapS===T.MirroredRepeatWrapping,px:new Uint32Array(c.getImageData(0,0,w,h).data.buffer)}
+ const tex={w,h,rx:map.repeat.x,ry:map.repeat.y,mirror:map.wrapS===T.MirroredRepeatWrapping,px:new Uint32Array(c.getImageData(0,0,w,h).data.buffer)}
  materials.set(map,tex);return tex
 }
 function meshData(mesh,fp){
@@ -19,7 +19,7 @@ function meshData(mesh,fp){
  if(geometry.has(geo))return geometry.get(geo)
  const g=geo.index?geo.toNonIndexed():geo
  const {position,normal,color,uv}=g.attributes,mat=mesh.material
- const pos=position.array,tex=mat.isMeshBasicMaterial||!color?texture(mat.map):null
+ const pos=position.array,tex=mat.userData.sample||mat.isMeshBasicMaterial||!color?texture(mat.map):null
  const rgb=new Uint32Array(position.count/3)
  const light=fp?[-.46,.77,-.46]:[.55,.696,-.46]
  for(let i=0,j=0;i<position.count;i+=3,j++){
@@ -51,14 +51,14 @@ function meshData(mesh,fp){
  geometry.set(geo,data)
  return data
 }
-export function raster(canvas){
+export function raster(canvas,preview=false){
  const layer=document.createElement('canvas')
- layer.id='software';layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none'
+ layer.id=preview?'previewSoft':'software';layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none'
  canvas.after(layer)
  const c=layer.getContext('2d',{alpha:false,willReadFrequently:true})
  let w,h,image,screen,depth,fx,fy,saved,baseDepth,viewKey,budget=238000
  function resize(){
-  const ratio=innerWidth/innerHeight
+  const ratio=preview?canvas.clientWidth/canvas.clientHeight:innerWidth/innerHeight
   h=bound(Math.round(Math.sqrt(budget/ratio)),200,780)
   w=Math.round(h*ratio);layer.width=w;layer.height=h
   image=c.createImageData(w,h);screen=new Uint32Array(image.data.buffer)
@@ -91,9 +91,13 @@ export function raster(canvas){
      if(z<depth[idx])continue
      if(tex){
       let u=(ua+ui*i+uj*j)/z,v=1-(va+vi*i+vj*j)/z
-      if(tex.mirror)u=1-Math.abs(1-u%2)
+      if(tex.mirror){
+       u=1-Math.abs(1-Math.abs((u*tex.rx)%2))
+       v=1-Math.abs(1-Math.abs((v*tex.ry)%2))
+      }
       let tx=bound(u*tex.w|0,0,tex.w-1),ty=bound(v*tex.h|0,0,tex.h-1)
       shade=tex.px[ty*tex.w+tx]
+      if((shade>>>24)<95)continue
      }
      depth[idx]=z;screen[idx]=shade
     }
@@ -155,7 +159,7 @@ export function raster(canvas){
      const key=cam.matrixWorld.elements.join()+','+fx+','+fy
      if(key===viewKey){depth.set(baseDepth);screen.set(saved)}
      else{
-       viewKey=key;depth.fill(0);screen.fill(0xffd9b888)
+       viewKey=key;depth.fill(0);screen.fill(preview?0xff302419:0xffd9b888)
        for(let o of scene.children)if(o.userData.fixed&&o.visible&&o.isMesh&&frustum.intersectsObject(o))mesh(o,cam,false)
        baseDepth.set(depth);saved.set(screen)
      }

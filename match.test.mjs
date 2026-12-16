@@ -81,3 +81,26 @@ test('Spectre zoom, equipment use, swapping, and time limit',()=>{
  m.time=299.99;m.tick(.02,u)
  assert.ok(m.done);assert.equal(m.clock,0)
 })
+test('A jump at a chest-height edge climbs to the top and cannot bypass a tall obstacle',()=>{
+ const game=new Match()
+ const p=game.me,u=input()
+ Object.assign(p,{x:0,z:1.16,yaw:0});u.z=1;u.jump=true
+ game.updatePlayer(p,.01,u);assert.ok(p.vault)
+ for(let i=0;i<44;i++)game.updatePlayer(p,.01,u)
+ assert.ok(p.y>=1&&p.y<1.25);assert.ok(!p.vault)
+ const t=walls.find(w=>w.kind==='cargo')
+ Object.assign(p,{x:t.x,y:0,z:t.s+.5,yaw:0,ground:true})
+ u.jump=true;game.updatePlayer(p,.01,u);assert.equal(p.vault,null)
+})
+test('Sprinting transitions to a slide and recovers to prone and standing',()=>{
+ const m=new Match(),p=m.me,u=input()
+ Object.assign(u,{z:1,run:true})
+ for(let i=0;i<16;i++)m.updatePlayer(p,.01,u)
+ u.duck=true;m.updatePlayer(p,.01,u);assert.ok(p.slide>0)
+ u.duck=false;u.prone=true
+ for(let i=0;i<100;i++)m.updatePlayer(p,.01,u)
+ assert.ok(p.eye<.6&&p.slide===0)
+ u.prone=false
+ for(let i=0;i<40;i++)m.updatePlayer(p,.01,u)
+ assert.ok(p.eye>1.5)
+})

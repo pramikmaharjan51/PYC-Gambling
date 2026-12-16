@@ -149,3 +149,33 @@ tr.player{color:var(--gold);background:#ffb53419}
 #saveFile{display:block;color:var(--gold);padding:13px 0;font-size:15px;text-underline-offset:4px}
 @media(max-aspect-ratio:4/5){#offline{bottom:7.3%;left:0;width:100%;text-align:center;font-size:10px}}
 @media(max-height:560px) and (orientation:landscape){#offline{bottom:2%;font-size:10px}}
+
+.characters{display:grid;grid-template-columns:1.05fr .95fr;gap:20px}
+#stage{position:relative;height:min(45vh,405px);min-height:312px;overflow:hidden;background:radial-gradient(ellipse at 54% 34%,#62717b,#2c3e4a 50%,#101821 84%);border:1px solid var(--line)}
+#stage:before{content:'';position:absolute;bottom:1%;left:16%;width:68%;height:8%;background:radial-gradient(ellipse,#02090db3,transparent 67%)}
+#model{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#model:active{cursor:grabbing}
+.choices .opts{flex-direction:column;gap:9px;margin-bottom:14px}
+.choices .option{align-items:flex-start;padding:12px}
+.choices small{line-height:1.4}
+.detailBtns{display:flex;gap:8px}.detailBtns button{flex:1;height:40px}
+@media(max-width:620px){
+ nav{gap:2.15vw}nav button{font-size:3.24vw;letter-spacing:.02em}aside button{width:7vw;padding:1.25vw}
+ #crest{width:7vw;margin-right:2.4vw}
+ .characters{gap:9px;grid-template-columns:1fr .83fr}
+ .choices h3{font-size:11px}.choices .option{padding:9px 6px}.choices small{font-size:10px}
+ #stage{height:322px}.detailBtns button{font-size:14px}
+}
+#modes,.join{display:flex;gap:10px}
+#modes{margin-top:.66em}
+#modes button{flex:1;padding:.62em .42em;background:#08131dbd;border:1px solid #dceaff77;font:1.01em Barlow;letter-spacing:.07em;text-transform:uppercase}
+#modes button:hover{background:#263846;color:var(--gold)}
+#entry input{font:16px Mono;padding:12px;background:#081722;color:#fff;border:1px solid #ffffff42;min-width:0;user-select:text;max-width:65%}
+#codeInput{text-transform:uppercase}
+#entry .primary,#launch{width:100%;margin:16px 0 25px}
+.join{align-items:center}.join>*{flex:1}
+#roomStatus,#roomNote{margin:14px 0 0;font-size:14px}#roomStatus{color:var(--gold)}
+#invite{font:25px Mono;letter-spacing:.08em;user-select:all}
+#arenaInfo{margin-top:12px}#roster{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#roster div{padding:9px;background:#ffffff0a;font:17px Barlow}
+@media(max-height:590px) and (orientation:landscape){#modes{margin-top:.3em}#modes button{padding:.39em}#offline{bottom:1%}.actions{margin-top:.95em}.intro{top:52%}}
