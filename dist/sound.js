@@ -8,6 +8,7 @@ export class AudioBus{
    const limiter=ac.createDynamicsCompressor()
    this.master=ac.createGain();this.master.connect(limiter);limiter.connect(ac.destination)
    this.volume()
+   this.loadSfx()
    this.noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate)
    let data=this.noise.getChannelData(0)
    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
@@ -20,6 +21,20 @@ export class AudioBus{
    this.rain=ac.createGain();this.rain.gain.value=0
    rain.connect(filter).connect(this.rain).connect(this.master);rain.start()
   }catch{this.ctx=null}
+ }
+ loadSfx(){
+  if(typeof Audio==='undefined')return
+  for(const [name,url] of Object.entries(this.sfxUrls)){
+   const audio=new Audio();audio.preload='auto';audio.src=url
+   audio.addEventListener('canplaythrough',()=>this.sfxReady[name]=true,{once:true})
+   audio.addEventListener('error',()=>{this.sfxReady[name]=false},{once:true})
+   this.sfx[name]=audio;audio.load()
+  }
+ }
+ playSfx(name,gain=1){
+  const source=this.sfx[name]
+  if(!source||!this.sfxReady[name]||this.opt.muted)return false
+  try{const clip=source.cloneNode();clip.volume=clamp(this.opt.volume/100*gain,0,1);clip.play().catch(()=>{});return true}catch{return false}
  }
  volume(){
   if(this.ctx&&this.master)this.master.gain.setTargetAtTime(this.opt.muted?0:this.opt.volume/100,this.ctx.currentTime,.026)
@@ -111,7 +126,9 @@ export class AudioBus{
       play('sine',102,43,.12,.18*gain,pan)
       play('noise',4200,2200,.122,.086*gain,pan,.04)
      }else{
-      const a=arms[d.arms[d.slot].id].voice*(.925+Math.random()*.115)
+      const weapon=d.arms[d.slot].id,cue=weapon===1?'burst':weapon===2?'sniper':weapon===3?'shotgun':'gunshot'
+      if(this.playSfx(cue,gain))return
+      const a=arms[weapon].voice*(.925+Math.random()*.115)
       play('noise',dist?2200:7500,290,.31/a,.92*gain,pan)
       play('triangle',221*a,32,.235/a,.57*gain,pan)
       play('sine',94*a,28,.34/a,.46*gain,pan)
@@ -122,6 +139,8 @@ export class AudioBus{
      }
    }
    if(['swap','ready','loot','reload'].includes(type)){
+    const cue=type==='reload'?'reload':type==='loot'?'equip':'cock'
+    if(this.playSfx(cue,.8))return
     play('noise',4500,700,.14,.26);play('noise',6120,1220,.1,.35,0,.099);play('triangle',540,140,.07,.11,0,.1)
     if(type==='reload'){
      play('noise',850*d.voice,210,.45,.25,0,.32)
@@ -132,7 +151,12 @@ export class AudioBus{
     if(type==='loot')play('sine',520,800,.2,.14,0,.19)
    }
    if(type==='checkpoint'){play('sine',494,494,.23,.147);play('sine',740,740,.52,.17,0,.11)}
-   if(type==='empty')play('triangle',520*d,220,.07,.095)
+   if(type==='empty'){if(!this.playSfx('empty',.7))play('triangle',520*d,220,.07,.095)}
+   if(type==='grenade-pin')this.playSfx('grenadePin',.9)
+   if(type==='explosion'){if(!this.playSfx('explosion',1))play('noise',1200,42,.8,.7)}
+   if(type==='impact'&&!this.playSfx('bulletHit',.55))play('noise',2800,720,.17,.13)
+   if(type==='hitmarker')this.playSfx('hitmarker',.5)
+   if(type==='ricochet')this.playSfx('ricochet',.6)
    if(type==='trace'&&d.shatter){
     const g=.48/(1+.14*d.near)
     play('noise',7300,1540,.54,g)
