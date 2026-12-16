@@ -5,11 +5,12 @@ export const TAU=Math.PI*2
 export const angle=(v)=>Math.atan2(Math.sin(v),Math.cos(v))
 const random=(a,b)=>mix(a,b,Math.random()), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const arms=[
- {name:'Kestrel',type:'Assault rifle',size:30,delay:.103,power:28,reload:1.62,spread:.008,kick:.014,zoom:1.46,color:'#f2a62e',voice:1},
- {name:'Ion',type:'Submachine gun',size:40,delay:.066,power:18,reload:1.34,spread:.021,kick:.010,zoom:1.28,color:'#46d5dd',voice:1.36},
- {name:'Spectre',type:'Marksman rifle',size:10,delay:.54,power:82,reload:2,spread:.003,kick:.048,zoom:2.65,color:'#e7ecf2',voice:.74},
- {name:'Ember',type:'Scattergun',size:7,delay:.69,power:17,reload:1.92,spread:.082,kick:.061,zoom:1.2,color:'#f45d37',voice:.68,pellets:9},
- {name:'Lynx',type:'Sidearm',size:15,delay:.205,power:34,reload:1.08,spread:.014,kick:.019,zoom:1.36,color:'#e8ae4a',voice:1.15}
+ {name:'AK-74',type:'Assault rifle',size:30,delay:.105,power:29,reload:1.72,spread:.009,kick:.017,zoom:1.43,color:'#b47a3e',voice:1.08},
+ {name:'FN SCAR',type:'Battle rifle',size:30,delay:.115,power:32,reload:1.78,spread:.008,kick:.019,zoom:1.5,color:'#c6ae7e',voice:1.12},
+ {name:'Spectre',type:'Sniper rifle',size:10,delay:.54,power:82,reload:2,spread:.003,kick:.048,zoom:2.65,color:'#e7ecf2',voice:.74},
+ {name:'Shotgun',type:'Pump-action shotgun',size:7,delay:.69,power:17,reload:1.92,spread:.082,kick:.061,zoom:1.2,color:'#f45d37',voice:.68,pellets:9},
+ {name:'Glock 17',type:'Pistol',size:17,delay:.205,power:34,reload:1.08,spread:.014,kick:.019,zoom:1.36,color:'#30363d',voice:1.15},
+ {name:'Makarov',type:'Pistol',size:8,delay:.24,power:38,reload:1.2,spread:.016,kick:.022,zoom:1.3,color:'#79513a',voice:1.1}
 ]
 export const gear=[
  {name:'Medkit',desc:'Recover up to 60 health.',icon:'med'},
@@ -171,7 +172,7 @@ const spawnGear=[[1.2,14.6,1,0],[9,11.6,0,2],[-10.8,10.6,0,1],[19.7,6,1,1],[4.6,
 export function input(){return {x:0,z:0,shoot:false,aim:false,run:false,duck:false,prone:false,jump:false,look:0,up:0}}
 export class Match {
  constructor(options={},event=()=>{}){
-  this.opt={map:0,difficulty:1,limit:30,primary:0,kit:0,...options}
+  this.opt={map:0,difficulty:1,limit:30,primary:0,secondary:4,kit:0,...options}
   selectArena(this.opt.map)
   Object.assign(this.opt,modeConfig(this.opt))
   if(Number.isInteger(this.opt.mission))this.opt.mode=0
@@ -215,7 +216,7 @@ export class Match {
   Object.assign(p,{x,y:0,z,vx:0,vy:0,vz:0,yaw:Math.atan2(-x*.6,z),pitch:0,eye:1.6,hp:100,armor:0,
     protection:first?1.2:1.55,timer:0,reload:0,swap:0,delay:0,ads:0,gunKick:0,recoil:0,bloom:0,
     run:0,step:0,speed:0,ground:true,leg:0,flash:0,hurt:0,lastHit:-20,marked:0,assistTime:-50,
-    slot:0,arms:[weapon(this.opt.seats?.[p.id]?.primary??(p.id?[0,1,0,3][num]:this.opt.primary)),weapon(4)],kit:this.opt.seats?.[p.id]?.kit??this.opt.kit,uses:1,
+    slot:0,arms:[weapon(this.opt.seats?.[p.id]?.primary??(p.id?[0,1,0,3][num]:this.opt.primary)),weapon(this.opt.seats?.[p.id]?.secondary??this.opt.secondary??4)],kit:this.opt.seats?.[p.id]?.kit??this.opt.kit,uses:1,
     alert:null,target:null,think:0,way:[],pathT:0,roam:0,burst:0,reaction:0,turn:random(.45,1.3),strafe:Math.random()<.5?-1:1})
   p.input=input();p.scanner=0;p.vault=null;p.slide=0;p.cd=0;p.lastDuck=false;p.assisters={}
   p.maxHP=100
@@ -266,7 +267,7 @@ export class Match {
    p.kit=item.id;p.uses=1;this.tell(p,'loot',gear[p.kit].name)
   }else{
    p.slot=0;p.arms[0]=weapon(item.id);p.reload=0;p.swap=.32;p.delay=.23
-   p.arms[1].stock=arms[4].size*4;this.tell(p,'loot',arms[item.id].name+' + ammo')
+   p.arms[1].stock=arms[p.arms[1].id].size*4;this.tell(p,'loot',arms[item.id].name+' + ammo')
   }
   item.wait=item.drop?999:15;if(!p.id)this.near=null
  }
