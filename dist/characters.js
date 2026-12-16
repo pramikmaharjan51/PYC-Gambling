@@ -36,6 +36,18 @@ function limb(batch,start,end,sizes,color,sides=10,wrinkle=.047){
 }
 const prism=(b,x,y,z,w,h,d,c)=>form(b,[[-h*.51,.003,.003],[-h*.47,w*.45,d*.46],[-h*.31,w*.5,d*.5],[h*.31,w*.5,d*.5],[h*.46,w*.45,d*.46],[h*.51,.003,.003]],c,10,.027,[x,y,z],[],.57)
 
+const patterns=[{}, {shirt:0x344737,pants:0x333e2b,cloth:0x637153,sleeve:0x586446}, {shirt:0xa3a69f,pants:0x464f5d,cloth:0x6a7681,sleeve:0x9ca8ac}]
+export const uniform=(id,style)=>({...wardrobe[id],...patterns[style]})
+export function expression(rig,t,strain=0){
+ const {gaze,lids,id}=rig.userData
+ if(!gaze)return
+ const glance=Math.sin(t*1.24+id)
+ gaze.position.x=.0028*Math.tanh(glance*5)
+ gaze.position.y=.112+Math.cos(t*1.1)*.0009
+ const blink=Math.max(0,1-Math.abs((t+id*.8)%3.86-1.64)*12)
+ lids.scale.y=.025+blink*.88+Math.min(.44,strain)
+ gaze.scale.y=1-.84*blink
+}
 function visage(b,id,s,detail){
  const face=s.skin,hair=s.hair,brow=0x372418
  // Face is built around cheekbones, jaw, temples, sockets, chin and a nasal bridge.
@@ -50,10 +62,8 @@ function visage(b,id,s,detail){
    b.line([k*.069,.113,-.079],[k*.09,.118,.015],.005,rim,5)
    b.line([k*.013,.118,-.105],[k*.045,.123,-.097],.0014,0x90becb,5)
    b.tube(k*.093,.065,.001,.006,.017,brass)
-  }else if(detail){
-   b.orb(k*.033,.112,-.088,.036,.009,.011,0xb7a594,[0,-k*.25,0],10)
-   b.orb(k*.03,.113,-.093,.012,.012,.007,ink)
-   b.orb(k*.029,.115,-.097,.003,.003,.002,0xddfaff)
+  }else{
+   b.orb(k*.033,.112,-.088,.036,.012,.011,0xb7a594,[0,-k*.25,0],10)
   }
  }
  form(b,[[.069,.012,.011,-.091],[.077,.016,.018,-.094],[.086,.012,.015,-.098],[.126,.008,.009,-.088],[.135,.004,.005,-.084]],face,10)
@@ -91,9 +101,9 @@ function visage(b,id,s,detail){
   if(detail)for(let i=-4;i<=4;i++)b.line([i*.014,.184,-.082+.002*i*i],[i*.013+.012,.224-.001*i*i,.036],.009,i%2?hair:0x533226,7,.55)
  }
 }
-export function soldier(team,mats,id=2,detail=false){
+export function soldier(team,mats,id=2,detail=false,style=0){
  const rig=new T.Group(),upper=new T.Group(),head=new T.Group(),legs=[],shins=[],feet=[],arms=[]
- const outfit=wardrobe[id],{shirt,pants,cloth,skin,boot}=outfit
+ const outfit=uniform(id,style),{shirt,pants,cloth,skin,boot}=outfit
  const accent=team?0xd74d39:0x258abb,heavy=id===0,punk=id===1
  const b=new Batch(),beads=new Batch(),face=new Batch()
  const size=heavy?1.12:punk?.9:1
@@ -147,6 +157,18 @@ export function soldier(team,mats,id=2,detail=false){
  upper.add(body,teamColor)
  visage(face,id,outfit,detail);head.add(face.build(mats.skin));head.position.set(.028,1.504,-.053)
  head.scale.setScalar(1.085);upper.add(head)
+ let gaze,lids
+ if(id!==1){
+  const pupils=new Batch(),covers=new Batch()
+  for(const side of [-1,1]){
+   pupils.orb(side*.031,0,-.094,.012,.012,.006,ink)
+   if(detail)pupils.orb(side*.03,.002,-.097,.003,.003,.002,0xddfaff)
+   covers.orb(side*.033,0,-.097,.038,.018,.007,skin,[0,-side*.25,0],8)
+  }
+  gaze=pupils.build(mats.skin);lids=covers.build(mats.skin)
+  gaze.position.y=lids.position.y=.112;lids.scale.y=.025
+  head.add(gaze,lids)
+ }
  for(let k of [-1,1]){
   const hand=new T.Group(),s=new Batch(),patch=new Batch(),armColor=punk?skin:shirt
   const shoulder=[k*.199*size,1.359,-.016]
@@ -205,6 +227,6 @@ export function soldier(team,mats,id=2,detail=false){
   leg.rotation.z=k*.115;foot.rotation.y=-k*.104
   legs.push(leg);shins.push(shin);feet.push(foot);rig.add(leg)
  }
- rig.userData={upper,legs,shins,feet,head,arms,tool,id}
+ rig.userData={upper,legs,shins,feet,head,arms,tool,id,gaze,lids,style}
  return rig
 }

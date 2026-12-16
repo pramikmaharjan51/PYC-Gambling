@@ -133,6 +133,11 @@ export class AudioBus{
    }
    if(type==='checkpoint'){play('sine',494,494,.23,.147);play('sine',740,740,.52,.17,0,.11)}
    if(type==='empty')play('triangle',520*d,220,.07,.095)
+   if(type==='trace'&&d.shatter){
+    const g=.48/(1+.14*d.near)
+    play('noise',7300,1540,.54,g)
+    for(let i=0;i<6;i++)play('sine',1610+i*262,1320+i*288,.28,g*.18,.16,i*.037)
+   }
    if(type==='trace'&&!d.p.id&&!d.hit&&d.near<50){
     const f=arms[d.p.arms[d.p.slot].id].voice
     play('noise',2800*f,720,.17,.13/(1+d.near*.07),.025,.015+d.near*.003)

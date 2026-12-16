@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test *.test.mjs",
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "check": "node build.mjs && node --test *.test.mjs && node --experimental-vm-modules offline-check.mjs"
   },
   "dependencies": {
     "ws": "8.23.3"

@@ -179,7 +179,7 @@ export class Match {
   this.duration=this.opt.mode===1?this.opt.minutes*60:this.opt.mode===2?180:300
   this.notify=event;this.time=0;this.clock=this.duration;this.scores=[0,0];this.done=false;this.scan=0
   if(this.opt.mode===3){this.zone=hill(this);this.claim=0}
-  this.units=names.map((name,i)=>({name:options.seats?.[i]?.name||names[options.ids?.[i]??i],id:i,team:i>>2,human:!i||!!options.seats?.[i],hero:options.seats?.[i]?.hero??(i?((options.ids?.[i]??i)+1)%3:this.opt.hero||0),kills:0,deaths:0,streak:0,assists:0,x:0,y:0,z:0}))
+  this.units=names.map((name,i)=>({name:options.seats?.[i]?.name||names[options.ids?.[i]??i],id:i,team:i>>2,human:!i||!!options.seats?.[i],hero:options.seats?.[i]?.hero??(i?((options.ids?.[i]??i)+1)%3:this.opt.hero||0),style:options.seats?.[i]?.style??(i?Math.floor((options.ids?.[i]??i)/3):this.opt.style||0),kills:0,deaths:0,streak:0,assists:0,x:0,y:0,z:0}))
   this.me=this.units[0]
   for(const unit of this.units)this.spawn(unit,true)
   this.items=[]
@@ -214,7 +214,7 @@ export class Match {
   }
   Object.assign(p,{x,y:0,z,vx:0,vy:0,vz:0,yaw:Math.atan2(-x*.6,z),pitch:0,eye:1.6,hp:100,armor:0,
     protection:first?1.2:1.55,timer:0,reload:0,swap:0,delay:0,ads:0,gunKick:0,recoil:0,bloom:0,
-    run:0,step:0,ground:true,leg:0,flash:0,hurt:0,lastHit:-20,marked:0,assistTime:-50,
+    run:0,step:0,speed:0,ground:true,leg:0,flash:0,hurt:0,lastHit:-20,marked:0,assistTime:-50,
     slot:0,arms:[weapon(this.opt.seats?.[p.id]?.primary??(p.id?[0,1,0,3][num]:this.opt.primary)),weapon(4)],kit:this.opt.seats?.[p.id]?.kit??this.opt.kit,uses:1,
     alert:null,target:null,think:0,way:[],pathT:0,roam:0,burst:0,reaction:0,turn:random(.45,1.3),strafe:Math.random()<.5?-1:1})
   p.input=input();p.scanner=0;p.vault=null;p.slide=0;p.cd=0;p.lastDuck=false;p.assisters={}
@@ -298,7 +298,7 @@ export class Match {
  end(){if(this.done)return;this.done=true;this.notify('end',this.scores)}
  shoot(p){
   const item=p.arms[p.slot],w=arms[item.id]
-  if(!item.ammo&&!p.delay&&p.human)this.tell(p,'empty',w.voice)
+  if(!item.ammo&&p.delay<=0&&p.human&&!p.reload){this.tell(p,'empty',w.voice);p.delay=.19}
   if(p.vault||p.reload>0||p.delay>0||p.swap>0||!item.ammo||this.done)return
   item.ammo--;p.protection=0;p.marked=1.5
   p.delay=w.delay+Math.max(-.014,p.delay);p.flash=.065;p.gunKick=1
@@ -430,7 +430,8 @@ export class Match {
      p.y=ground;p.vy=0;p.ground=true
    }else p.ground=false
    const moved=Math.hypot(p.x-x0,p.z-z0)
-   p.step+=moved;p.leg+=moved*2.18
+   p.speed=mix(p.speed,moved/Math.max(.0001,dt),1-Math.exp(-dt*19))
+   p.step+=moved;p.leg+=moved*3.4
    if(p.step>1.46&&p.ground){this.notify('step',p);p.step=0}
  }
  updatePlayer(p,dt,u){

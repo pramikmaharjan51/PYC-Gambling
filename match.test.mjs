@@ -60,7 +60,7 @@ test('A complete bot round updates both teams and ends once',()=>{
  m.tick(.01,u);assert.equal(ended,1)
 })
 
-for(const map of [1,2,0]){
+for(const map of [1,2,0,3]){
  test('All players and gear fit the layout, and bots can score on map '+map,()=>{
   const m=new Match({map,limit:15})
   for(let p of [...m.units,...m.items])assert.ok(free(p.x,p.z,.33))

@@ -103,7 +103,7 @@ export class Room{
  }
  drop(link){
   if(this.closed||this.links.get(link?.seat)!==link)return
-  this.links.delete(link.seat);this.seats[link.seat]=null
+  this.links.delete(link.seat);this.seats[link.seat]=null;this.ready.delete(link.seat)
   if(this.match){
    const p=this.match.units[link.seat]
    p.human=false;p.name='Bot '+link.seat;p.input=input();p.think=0
@@ -128,7 +128,7 @@ export class Room{
   if(!data||this.closed)return
   try{
    if(this.host){
-    if(!link)return
+    if(!link||this.links.get(link.seat)!==link)return
     link.seen=performance.now()
     if(data.t==='leave'){this.drop(link);return}
     if(data.t==='ready'){this.ready.add(link.seat);this.barrier()}

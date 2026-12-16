@@ -167,7 +167,7 @@ export class HUD{
    rect(-172,-12,344,32,'#09142267')
    for(let k=Math.ceil((heading-44)/5)*5;k<heading+44;k+=5){
      let px=(k-heading)*3.73,deg=(k+360)%360
-     if(Math.abs(px)<21)continue
+     if(Math.abs(px)<32)continue
      let label=['N','NE','E','SE','S','SW','W','NW'][deg/45]
      if(label)txt(label,px,4,16,white,'center')
      else line(px,-2,px,k%15===0?9:4,'#ffffffce',1.4)
@@ -211,7 +211,7 @@ export class HUD{
    if(q.inactive)continue
    let enemy=!!q.team
    if(!clear(p,q,p.eye,q.eye-.13))continue
-   let loc=view.project(q.x,q.y+2.1,q.z)
+   let loc=view.project(q.x,q.y+q.eye+.5,q.z)
    if(!loc||loc.y/u<70||(scope>.6&&Math.hypot(loc.x/u-x,loc.y/u-y)>outer-17))continue
    let lx=loc.x/u,ly=loc.y/u
    if(!enemy&&!small)txt(q.name,lx,ly-11,15,blue,'center')

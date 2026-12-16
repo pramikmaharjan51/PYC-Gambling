@@ -98,7 +98,7 @@ export class Story{
    const mira=m.units[3]
    mira.name='Mira';mira.waiting=step<=1
    if(mira.waiting)Object.assign(mira,{x:-21,z:-8,vx:0,vz:0,protection:999})
-   else mira.protection=2
+   else {mira.protection=2;mira.eye=1.6}
   }
   if(this.i===3){
    const boss=m.units[7]

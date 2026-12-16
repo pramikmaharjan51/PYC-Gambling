@@ -1,5 +1,6 @@
 // Low-frame-rate fallback. Reuse the 3D meshes, transforms, camera and HUD.
 // This pass writes a single image per frame instead of emulating GPU draw calls.
+import {groundMask,weatherFX} from './softlight.js'
 import * as T from './lib/three.module.min.js'
 const matrix=new T.Matrix4(),clipPlane=.045,tmp=new Float64Array(40)
 const bound=(x,a,b)=>x<a?a:x>b?b:x
@@ -51,13 +52,16 @@ function meshData(mesh,fp){
  geometry.set(geo,data)
  return data
 }
-export function raster(canvas,preview=false){
+export function raster(canvas,preview=false,opt=null){
+ const light=preview?null:groundMask()
+ let preset=opt?.quality
  const layer=document.createElement('canvas')
  layer.id=preview?'previewSoft':'software';layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none'
  canvas.after(layer)
  const c=layer.getContext('2d',{alpha:false,willReadFrequently:true})
  let w,h,image,screen,depth,fx,fy,saved,baseDepth,viewKey,budget=238000
  function resize(){
+  if(opt&&(!image||preset!==opt.quality)){preset=opt.quality;budget=[160000,260000,445000,675000][preset]||238000}
   const ratio=preview?canvas.clientWidth/canvas.clientHeight:innerWidth/innerHeight
   h=bound(Math.round(Math.sqrt(budget/ratio)),200,780)
   w=Math.round(h*ratio);layer.width=w;layer.height=h
@@ -156,11 +160,12 @@ export function raster(canvas,preview=false){
    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(proj,cam.matrixWorldInverse))
    fx=proj.elements[0]*.5*w;fy=proj.elements[5]*.5*h
    if(!fp){
-     const key=cam.matrixWorld.elements.join()+','+fx+','+fy
+     const key=cam.matrixWorld.elements.join()+','+fx+','+fy+','+(scene.userData.revision||0)
      if(key===viewKey){depth.set(baseDepth);screen.set(saved)}
      else{
        viewKey=key;depth.fill(0);screen.fill(preview?0xff302419:0xffd9b888)
        for(let o of scene.children)if(o.userData.fixed&&o.visible&&o.isMesh&&frustum.intersectsObject(o))mesh(o,cam,false)
+       if(light&&opt?.shadows)light(cam,depth,image.data,w,h,fx,fy)
        baseDepth.set(depth);saved.set(screen)
      }
    }else depth.fill(0)
@@ -173,10 +178,26 @@ export function raster(canvas,preview=false){
     }
    })
  }
- function draw(world,cam,first,eye){
+ function contact(o,cam){
+   const v=p.copy(o.position).applyMatrix4(cam.matrixWorldInverse)
+   const d=-v.z
+   if(d<.38||d>65)return
+   const x0=w*.5+v.x*fx/d,y0=h*.5-v.y*fy/d
+   const rx=bound(fx*.68/d,2,w*.25),ry=bound(rx*Math.abs(v.y/d)*.97,1.8,rx)
+   for(let y=Math.max(0,Math.floor(y0-ry));y<Math.min(h,y0+ry);y++)for(let x=Math.max(0,Math.floor(x0-rx));x<Math.min(w,x0+rx);x++){
+    const i=y*w+x,q=((x-x0)/rx)**2+((y-y0)/ry)**2
+    if(q>=1||Math.abs(1/depth[i]-d)>.86)continue
+    const factor=.53+.47*q
+    for(let k=0;k<3;k++)image.data[4*i+k]*=factor
+   }
+ }
+ function draw(world,cam,first,eye,time=0){
    spots.length=0
-   layer3d(world,cam,false);layer3d(first,eye,true)
+   layer3d(world,cam,false)
+   if(opt)for(const o of world.children)if(o.userData.contact&&o.visible)contact(o,cam)
+   if(first.visible)layer3d(first,eye,true)
    c.putImageData(image,0,0)
+   if(opt)weatherFX(c,w,h,opt,time)
    for(const [x,y,r] of spots){
     const flash=c.createRadialGradient(x,y,0,x,y,r)
     flash.addColorStop(0,'#ffebaf');flash.addColorStop(.23,'#ffb339c9');flash.addColorStop(1,'#ffab2000')
@@ -184,7 +205,7 @@ export function raster(canvas,preview=false){
    }
  }
  function adapt(fps){
-  if(fps<12&&budget>130000){budget=125000;resize()}
+  if(fps<15&&budget>130000){budget=125000;resize()}
  }
  return {draw,resize,layer,adapt}
 }

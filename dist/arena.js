@@ -107,9 +107,9 @@ export function buildArena(scene,skyTex,settings,sheets){
   scene.fog.density=.0082
   Object.assign(sun.shadow.camera,{left:-100,right:100,bottom:-100,top:100,far:260})
   sun.shadow.camera.updateProjectionMatrix()
-  const animate=buildValley(scene,sheets,rnd)
+  const {damage,reset,animate}=buildValley(scene,sheets,rnd)
   let time=0
-  return {sky,sun,update(dt,cam){sky.position.copy(cam.position);time+=dt;animate(time)}}
+  return {sky,sun,damage,reset,update(dt,cam){sky.position.copy(cam.position);time+=dt;animate(time)}}
  }
  if(forest){
   hemi.intensity=1.57;sun.intensity=2.54

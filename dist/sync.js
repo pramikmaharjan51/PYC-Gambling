@@ -8,7 +8,7 @@ export function badge(name){
 }
 export function member(source={}){
  const pick=(x,n)=>Number.isInteger(x)&&x>=0&&x<n?x:0
- return {name:badge(source.name),primary:pick(source.primary,4),kit:pick(source.kit,3),hero:pick(source.hero,3)}
+ return {name:badge(source.name),primary:pick(source.primary,4),kit:pick(source.kit,3),hero:pick(source.hero,3),style:pick(source.style,3)}
 }
 export function seatOrder(id){
  const ids=[0,1,2,3,4,5,6,7]
@@ -55,6 +55,8 @@ export class Replica{
  }
  apply(s){
   if(this.m.done||!s||s.t!=='state'||s.time<this.time||s.people?.length!==8||s.items?.length>50)return
+  if(!Number.isFinite(s.time)||!Number.isFinite(s.clock)||!Array.isArray(s.items)||!Array.isArray(s.scores)||s.scores.length!==2||
+     !s.scores.every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Invalid match data')
   const m=this.m,order=this.order
   this.time=m.time=s.time;m.clock=s.clock
   if(m.zone){
@@ -70,7 +72,9 @@ export class Replica{
    const snap=this.first||goal.deaths!==p.deaths||Math.hypot(goal.x-p.x,goal.z-p.z)>3
    this.goals[p.id]=goal
    for(const k of keys)if(snap||!['x','y','z','yaw','pitch'].includes(k))p[k]=goal[k]
+   if(![0,1].includes(p.slot)||![0,1,2].includes(p.kit))throw Error('Invalid player')
    p.ground=!!a[n]
+   p.speed=Math.hypot(p.vx,p.vz)
    for(let j=0;j<2;j++){
     const i=n+1+j*3
     if(!arms[a[i]])throw Error('Bad loadout')
@@ -79,6 +83,7 @@ export class Replica{
   }
   m.scan=m.me.scanner
   s.items.forEach(([x,z,kind,id,wait,drop],i)=>{
+   if(![x,z,wait].every(Number.isFinite)||![0,1].includes(kind)||!Number.isInteger(id)||id<0||id>=(kind?3:5))throw Error('Invalid pickup')
    const old=m.items[i]
    if(old?.id===id&&old.kind===kind&&old.x===x&&old.z===z)old.wait=wait
    else m.items[i]={x,y:0,z,kind,id,wait,drop}

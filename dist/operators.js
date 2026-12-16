@@ -1,4 +1,4 @@
-import {form,wardrobe} from './characters.js'
+import {form,uniform} from './characters.js'
 import * as T from './lib/three.module.min.js'
 import {Batch,grain} from './model.js'
 import {arms} from './match.js'
@@ -15,10 +15,10 @@ export function materials(sheets={}){
  suit:new T.MeshLambertMaterial({vertexColors:true,map}),flat:new T.MeshBasicMaterial({vertexColors:true})}
 }
 // Original first-person props, all in camera space. Forward is local -Z.
-export function prop(id,mats,hero=2){
+export function prop(id,mats,hero=2,style=0,finish=0){
  const root=new T.Group(),b=new Batch(),hands=new Batch(),glint=new Batch()
- const tint=accents[id],compact=id===4,long=id===2,heavy=id===3
- const body=[0x3a4752,0x263139,0xb9b6a6,0x69453b,0x343e46][id]
+ const tint=[accents[id],0xe4a351,0x56d8ca][finish],compact=id===4,long=id===2,heavy=id===3
+ const body=finish===1?0x9d7345:finish===2?0x1d6264:[0x3a4752,0x263139,0xb9b6a6,0x69453b,0x343e46][id]
  const len=[.53,.37,.68,.52,.225][id],width=heavy?.096:compact?.068:.084
  const back=compact?.067:.23,r=width/2
  const box=(...a)=>b.box(...a)
@@ -96,13 +96,13 @@ export function prop(id,mats,hero=2){
   glint.box(0,.088,.1807,.035,.005,.002,tint)
  }
  const wrist=compact?-.048:-Math.max(.26,len*.59)
- const outfit=wardrobe[hero]
+ const outfit=uniform(hero,style)
  const glove=[0x533c2d,0x221f22,0x353335][hero]
  // Cloth sleeves, cuffs and curled gloved fingers.
  const sleeve=new Batch()
  const from=new T.Vector3(-.465,-.464,.23),to=new T.Vector3(-.106,-.112,wrist+.07),dir=to.clone().sub(from),reach=dir.length()
  const rotation=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize())
- const cloth=hero===0?0xd7bfa0:outfit.sleeve
+ const cloth=hero===0&&!style?0xd7bfa0:hero===1?outfit.skin:outfit.sleeve
  form(sleeve,[[0,.105],[reach*.31,.112],[reach*.47,.104],[reach*.53,.108],[reach*.56,.098],[reach*.63,.102],[reach*.72,.09],[reach*.78,.094],[reach*.86,.079],[reach*.96,.078],[reach,.066]],cloth,18,hero===1?.011:.052,from.toArray(),rotation)
  for(const [where,size,shade] of [[.726,.098,inkShade()],[.75,.1,hero===1?0xaf3532:0x3f3931],[.775,.097,inkShade()],[.885,.088,0x1c1a18]]){
    const a=from.clone().lerp(to,where),e=from.clone().lerp(to,where+.02)

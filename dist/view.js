@@ -1,9 +1,10 @@
-import {pose} from './posture.js'
+import {fall} from './fall.js'
+import {pose,stride} from './posture.js'
 import {atmosphere} from './atmosphere.js'
 import {raster} from './raster.js'
 import * as T from './lib/three.module.min.js'
 import {buildArena} from './arena.js'
-import {soldier} from './characters.js'
+import {soldier,expression} from './characters.js'
 import {materials,prop,pickup} from './operators.js'
 import {glow,V,paint} from './model.js'
 import {arms,clamp,mix,clear,arenas} from './match.js'
@@ -20,7 +21,7 @@ export async function initView(canvas,opt){
  }
  function softMode(on){
    low=on||!renderer
-   if(low&&!software)software=raster(canvas)
+   if(low&&!software)software=raster(canvas,false,opt)
    if(software)software.layer.hidden=!low
  }
  softMode(!renderer)
@@ -50,8 +51,9 @@ export async function initView(canvas,opt){
  first.add(new T.HemisphereLight(0xcde5ff,0x7489a0,1.65),lamp,rim)
  const reflection=texture.clone()
  reflection.mapping=T.EquirectangularReflectionMapping;reflection.needsUpdate=true
+ for(const obj of scene.children)if(obj.userData.reflect){obj.material.envMap=reflection;obj.material.envMapIntensity=1.04}
  const steel=new T.MeshStandardMaterial({map:mats.view.map,vertexColors:true,metalness:.48,roughness:.57,envMap:reflection,envMapIntensity:.63})
- const props=arms.map((_,i)=>prop(i,mats,opt.hero))
+ const props=arms.map((_,i)=>prop(i,mats,opt.hero,opt.style,opt.finish))
  first.add(...props)
  const flare=glow()
  const flashMat=new T.SpriteMaterial({map:flare,color:0xffac43,blending:T.AdditiveBlending,depthWrite:false,transparent:true})
@@ -63,7 +65,7 @@ export async function initView(canvas,opt){
  for(let i=1;i<8;i++){
   const body=soldier(i>3,mats,(i+1)%3)
   const sh=new T.Mesh(new T.PlaneGeometry(1.48,1.46),shade)
-  sh.rotation.x=-Math.PI/2
+  sh.rotation.x=-Math.PI/2;sh.userData.contact=true
   const light=new T.Sprite(flashMat);light.scale.setScalar(.6)
   body.userData.upper.add(light)
   scene.add(body,sh);squads.push({body,sh,light})
@@ -135,6 +137,11 @@ export async function initView(canvas,opt){
   }
   if(kind==='kill'){
     const {x,y,z}=d.pos
+    const prior=squads[d.id-1]?.body
+    if(prior?.visible&&opt.quality!==0&&effects.length<90){
+     const motion=fall(prior,V(x,y,z))
+     scene.add(motion.o);effects.push(motion)
+    }
     burst(V(x,y+.91,z),18,d.id<4?frost:pink,3.25,.082)
   }
   if(kind==='trace'){
@@ -149,6 +156,9 @@ export async function initView(canvas,opt){
     o.quaternion.setFromUnitVectors(zAxis,dir.normalize())
     scene.add(o);effects.push({o,t:.048})
    }
+   if(!d.hit&&arena.damage?.(d.x,d.y,d.z)){
+    burst(end,16,frost,3.6,.048);d.shatter=true
+   }
    if(d.near<60){
     const pos=end.clone().lerp(start,.003)
     if(!p.id||Math.random()<.34)burst(pos,d.hit?4:3,d.hit?pink:bright,2.1)
@@ -161,6 +171,7 @@ export async function initView(canvas,opt){
   }
  }
  function reset(){
+  arena.reset?.()
   for(const e of effects)scene.remove(e.o)
   for(const e of hits)scene.remove(e)
   hits.length=effects.length=0;lastTime=shake=land=lastYaw=roll=0
@@ -203,13 +214,14 @@ export async function initView(canvas,opt){
   for(let i=0;i<7;i++){
     const u=m.units[i+1],slot=squads[i]
     if(u.inactive){slot.body.visible=slot.sh.visible=false;continue}
-    if(slot.body.userData.id!==u.hero){
+    if(slot.body.userData.id!==u.hero||slot.body.userData.style!==u.style){
       scene.remove(slot.body)
       slot.body.traverse(o=>o.geometry?.dispose())
-      slot.body=soldier(u.team,mats,u.hero);slot.body.userData.upper.add(slot.light);scene.add(slot.body)
+      slot.body=soldier(u.team,mats,u.hero,false,u.style);slot.body.userData.upper.add(slot.light);scene.add(slot.body)
     }
     const {body,sh,light}=slot
-    const visible=(!low&&scale>=.7)||clear(p,u,p.eye,1.86)||clear(p,u,p.eye,.46)||Math.hypot(p.x-u.x,p.z-u.z)<4
+    const range=Math.hypot(p.x-u.x,p.z-u.z)
+    const visible=range<4||intro>0||((range<20&&!low&&scale>=.7)||clear(p,u,p.eye,u.eye+.12)||clear(p,u,p.eye,.46))
     body.visible=sh.visible=visible
     const cast=opt.shadows===2&&!low
     if(body.userData.casts!==cast){
@@ -217,28 +229,23 @@ export async function initView(canvas,opt){
      body.userData.casts=cast
     }
     if(!visible)continue
-    const moving=Math.min(1,Math.hypot(u.vx,u.vz)/3.5),gait=Math.sin(u.leg)
-    pose(body,u,gait,moving,opt)
-    let {upper,legs,shins,feet,arms:loadArms,head,tool}=body.userData
+    if(range>38&&slot.updated<=t&&t-slot.updated<.055)continue
+    slot.updated=t
+    const moving=Math.min(1,(u.speed??Math.hypot(u.vx,u.vz))/3.5),gait=Math.sin(u.leg)
+    const stance=pose(body,u,gait,moving,opt)
+    stride(body.userData,u,moving,stance)
+    expression(body,t+i,u.hurt)
+    let {upper,arms:loadArms,head,tool}=body.userData
     const breathe=Math.sin(2*t+i)
-    upper.position.y=.018*Math.sin(u.leg*2)*moving+.004*breathe-.006
-    head.rotation.x=u.pitch*.53+.04*breathe
+    upper.position.y+=.018*Math.sin(u.leg*2)*moving+.004*breathe-.006
+    head.rotation.x=u.pitch*.53+.04*breathe+.94*stance.flat
     head.rotation.y=-upper.rotation.y*.8+.036*Math.sin(1.27*t+i)
     const reload=u.reload?Math.sin(Math.PI*u.reload/arms[u.arms[0].id].reload):0
-    tool.position.z=u.gunKick*.024+.08*reload
-    tool.rotation.x=.04*u.gunKick-.29*reload
-    tool.position.y=.005*breathe-.06*reload
+    tool.position.z=u.gunKick*.024+.08*reload-1.24*stance.flat
+    tool.rotation.x=.04*u.gunKick-.29*reload+1.14*stance.flat
+    tool.position.y=.005*breathe-.06*reload+.81*stance.flat
     for(let j=0;j<2;j++){
-      const phase=j?gait:-gait,step=Math.cos(u.leg)*(j?1:-1)
-      const knee=Math.max(0,-step)
-      legs[j].rotation.x=.14+(j?.06:-.06)+phase*.54*moving
-      shins[j].rotation.x=-.27-.62*knee*moving
-      feet[j].rotation.x=-legs[j].rotation.x-shins[j].rotation.x-.27*moving*knee
-      const lift=.05*moving*knee
-      legs[j].position.y=.403*Math.cos(legs[j].rotation.x)+.383*Math.cos(legs[j].rotation.x+shins[j].rotation.x)+.1+lift
-      // Keep hips close to the pelvis as the foot swings through.
-      legs[j].position.y=Math.max(.817,legs[j].position.y)
-      loadArms[j].rotation.x=.018*breathe+u.gunKick*.051-reload*(j?.2:.43)
+      loadArms[j].rotation.x=.018*breathe+u.gunKick*.051-reload*(j?.2:.43)+1.03*stance.flat
     }
     sh.position.set(u.x,u.ground?u.y+.063:.063,u.z);light.position.set(.143,1.44,-.855);light.visible=u.flash>0
   }
@@ -258,6 +265,7 @@ export async function initView(canvas,opt){
   for(let i=effects.length-1;i>=0;i--){
    const e=effects[i]
    if((e.t-=dt)<0){scene.remove(e.o);effects.splice(i,1);continue}
+   e.animate?.(e.t)
    if(e.v){
     e.v.y-=9.81*dt;e.o.position.addScaledVector(e.v,dt)
     if(e.o.position.y<.02){e.v.y*=-.4;e.o.position.y=.02}
@@ -283,7 +291,7 @@ export async function initView(canvas,opt){
   fire.visible=!scoped&&p.flash>.014;spark.intensity=fire.visible?.49:0
   fire.position.set(0,.01,gun.userData.tip).applyQuaternion(gun.quaternion).add(gun.position)
   fire.scale.setScalar(.39-.21*a);spark.position.copy(fire.position)
-  if(low){software.draw(scene,camera,first,eye);return}
+  if(low){software.draw(scene,camera,first,eye,t);return}
   renderer.clear();renderer.render(scene,camera);renderer.clearDepth();renderer.render(first,eye)
  }
  function dispose(){
@@ -301,5 +309,5 @@ export async function initView(canvas,opt){
    software?.layer.remove()
    renderer?.dispose()
  }
- return {resize,event,project,render,reset,adapt,dispose,map:opt.map,hero:opt.hero,get software(){return low}}
+ return {resize,event,project,render,reset,adapt,dispose,map:opt.map,hero:opt.hero,style:opt.style,finish:opt.finish,get software(){return low}}
 }

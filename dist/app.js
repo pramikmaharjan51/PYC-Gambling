@@ -9,13 +9,16 @@ import {AudioBus} from './sound.js'
 const $=id=>document.getElementById(id)
 const home=$('home'),game=$('game'),canvas=$('scene'),panel=$('panel'),pane=$('pane'),foot=$('foot')
 const progress=journal()
-const opts={mode:0,minutes:5,mod:0,route:0,hero:0,map:1,vision:0,primary:2,kit:0,limit:30,difficulty:1,volume:70,muted:false,sensitivity:50,aimSense:72,touchSense:50,fov:72,quality:1,shadows:1,weather:0,day:0,music:24,voice:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:1,fps:false}
+const opts={style:0,finish:0,mode:0,minutes:5,mod:0,route:0,hero:0,map:1,vision:0,primary:2,kit:0,limit:30,difficulty:1,volume:70,muted:false,sensitivity:50,aimSense:72,touchSense:50,fov:72,quality:1,shadows:1,weather:0,day:0,music:24,voice:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:1,fps:false}
 try{
  const prefs=JSON.parse(localStorage.getItem('pyc.preferences.1'))
  for(let key in opts)if(typeof prefs?.[key]===typeof opts[key])opts[key]=prefs[key]
 }catch{}
 Object.assign(opts,modeConfig(opts),{route:progress.route})
-if(!arenas[opts.map])opts.map=1
+for(const [key,max] of Object.entries({hero:2,map:3,vision:1,primary:3,kit:2,style:2,finish:2,mod:3,difficulty:2,quality:3,shadows:2,weather:2,day:2,motion:1}))
+ if(!Number.isInteger(opts[key])||opts[key]<0||opts[key]>max)opts[key]=0
+if(![15,30,50].includes(opts.limit))opts.limit=30
+for(const [key,lo,hi] of [['sensitivity',5,100],['touchSense',5,100],['aimSense',10,150],['music',0,100],['volume',0,100],['fov',58,95]])opts[key]=clamp(opts[key],lo,hi)
 if(!progress.complete[opts.mod-1])opts.mod=0
 let mapOpen=false,priorMap=null
 const audio=new AudioBus(opts),hud=new HUD($('hud'),opts)
@@ -112,8 +115,10 @@ function openPanel(id,detail=''){
   html+='<p id="roomStatus" role="status"></p><p id="roomNote">2–8 players · Friends with the code can join. The host chooses rules and arena under Modes. Campaign upgrades are disabled. Bots fill empty slots. Keep the host tab open. Rooms use a temporary relay. Direct connections use PeerJS signaling and may share network addresses with players.</p>'
  }else if(id==='operators'){
   html='<div class="characters"><div id="stage"><canvas id="model" aria-label="Drag to rotate the 3D character"></canvas></div><div class="choices"><h3>Choose a character</h3>'+group('hero',['Ridge<small>Fur mantle · Braided beard</small>','Flint<small>Crimson mohawk · Shades</small>','Slate<small>Leather jacket · High collar</small>'])+'<div class="detailBtns"><button class="secondary" id="turn">Turn</button><button class="secondary" id="zoom">Zoom</button></div></div></div>'
+  html+='<h3>Outfit</h3>'+group('style',['Original','Woodland','Glacier'])
  }else if(id==='loadout'){
   html='<h3>Primary weapon</h3>'+group('primary',arms.slice(0,4).map((w,i)=>silhouette(i)+w.name+'<small>'+w.type+'<br>'+w.size+' rounds</small>'),[0,1,2,3],'arms')
+  html+='<h3>Finish</h3>'+group('finish',['Factory','Bronze','Jade'])
   html+='<h3>Equipment</h3>'+group('kit',gear.map(g=>'<span class="opt-icon">'+icon(g.icon)+'</span>'+g.name+'<small>'+g.desc+'</small>'))
   html+='<h3>Solo upgrade</h3>'+group('mod',['Standard',...['Reserve<small>2 extra magazines</small>','Focus<small>Less spread</small>','Utility<small>One extra charge</small>'].filter((v,i)=>progress.complete[i])])
   if(!progress.complete[2])html+='<p class="fine">Complete story chapters to unlock Reserve, Focus and Utility.</p>'
@@ -176,7 +181,7 @@ function openPanel(id,detail=''){
      const on=option===b;option.classList.toggle('selected',on);option.setAttribute('aria-pressed',on)
    }
    if(b.dataset.key==='mode'){openPanel('match');return}
-   if(b.dataset.key==='hero')showroom?.show()
+   if(['hero','style'].includes(b.dataset.key))showroom?.show()
    if(b.dataset.key==='quality'){opts.shadows=[0,1,2,2][opts.quality];preferences()
     for(const button of pane.querySelectorAll('[data-key="shadows"]')){
      const on=+button.dataset.value===opts.shadows;button.classList.toggle('selected',on);button.setAttribute('aria-pressed',on)
@@ -260,7 +265,7 @@ async function start(config={},active=null){
  audio.init();audio.click();canvas.focus();pointer()
  try{
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
-  if(view&&(view.map!==opts.map||view.hero!==opts.hero)){view.dispose();view=null}
+  if(view&&(view.map!==opts.map||view.hero!==opts.hero||view.style!==opts.style||view.finish!==opts.finish)){view.dispose();view=null}
   selectArena(opts.map)
   if(!view){
    let lib=await import('./view.js')
@@ -478,6 +483,6 @@ function wireRoom(){
  }
 }
 const inviteCode=(location.hash.match(/^#room=([A-Z2-9]{8})$/i)?.[1]||'').toUpperCase()
-if(portable)$('multiplayer').hidden=true
+if(portable){$('multiplayer').hidden=true;document.title='PYC gammble · Offline edition'}
 else if(inviteCode)openPanel('online')
 window.addEventListener('pagehide',disconnect)

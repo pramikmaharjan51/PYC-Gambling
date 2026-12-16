@@ -1,41 +1,70 @@
 # PYC gammble
 
-A first-person 4v4 team deathmatch game that runs in the browser. You play on Avalanche with three bots against four Crimson bots. Each match runs locally. The game has no multiplayer server, login, installer or payment system.
+[Play in the browser](https://pyc-gammble.vercel.app/) · [Open the standalone edition](https://pyc-gammble.vercel.app/PYC-gammble-offline.html)
 
-## Play
+An original first-person game with four competitive modes and a solo campaign. It runs in the browser with Three.js, a custom simulation and Web Audio. No login is required.
 
-Choose **Loadout** for a primary and one piece of equipment. Select the location or the settings below **Start Match** to choose an arena, daylight or night vision, bot difficulty and a score limit. The first team to 15, 30 or 50 eliminations wins. When five minutes expire, the higher score wins.
+## Modes
 
-- **Frostline** is a snowy Himalayan relay station.
-- **Pine Ridge** has timber stacks, trees and short sightlines through the center.
-- **Old Quarter** has shuttered shops and a more open central street.
+Use **Modes** to set the arena, rules and bot difficulty. **Start Match** plays against bots. **Multiplayer** uses the same choices for a private match.
 
-All three are fictional arenas inspired by Nepal. Blue markers indicate teammates. Red markers indicate opponents. Gold pickups change your primary and refill ammunition. Teal pickups replace your equipment. Each respawn restores your loadout immediately.
+| Mode | Win condition |
+| --- | --- |
+| Classic TDM | First to 15, 30 or 50 eliminations or the leader after five minutes |
+| Timed TDM | Highest score after 2, 5 or 10 minutes, with no score cap |
+| Gun Rush | Every elimination changes your primary weapon. Reach the score limit or lead after three minutes |
+| King of the Hill | Earn one point each second your team holds the ring alone. The ring moves every 35 seconds. Reach 60 or lead after five minutes |
 
-| Action | Desktop controls |
+Ties at the time limit are draws. Blue marks teammates, red marks opponents. Gold pickups give a primary and ammunition. Teal pickups swap equipment. Respawning is immediate. Gun Rush reserves weapon changes for eliminations.
+
+## Play with friends
+
+1. Choose a mode and map, then open **Multiplayer**. Give yourself a call sign and choose **Create room**.
+2. Share the invitation link or eight-character code privately. Friends open **Multiplayer**, enter the code and choose **Join**.
+3. Select **Start together** when everyone has joined. Two to eight people can play. The first guest is on the opposite team and further guests alternate sides. Bots fill empty seats.
+
+The host simulates the round, so keep that tab in the foreground. Opening the menu does not pause an online match. A departing guest is replaced by a bot. The host leaving ends the session. Start a new room to play another round. There is no public matchmaking or persistent player account.
+
+Room links grant access to anyone with the code. Use a nickname. The service relays temporary game messages through a same-origin WebSocket and attempts to reconnect after interruptions. Room membership lives in memory on one function instance. Different instances or browser throttling can cause connection failures. A direct WebRTC fallback uses public PeerJS signaling and can expose network addresses to peers. Same-browser tabs can use BroadcastChannel. Private rooms are intended for friends and a trusted host.
+
+## Solo campaign
+
+Open **Campaign** to play *Signal Lost*. Complete objectives in the Old Quarter, Pine Ridge, River Valley and Frostline. Follow gold markers and stay inside timed rings until the action completes. The radio choice in chapter three changes the route, the final chapter's starting benefit and the ending. Progress saves to this browser after each objective. A chapter restarts at its last completed objective with a fresh clock. Solo upgrades appear in **Loadout**. Online matches disable them.
+
+**Field Notes** is a separate exploration mission without combat or a time limit. Search the 144 by 144 metre River Valley for three journals. Cabins, towers, roads and a shallow river share a single map. The four arenas load separately.
+
+## Controls
+
+| Action | Desktop |
 | --- | --- |
 | Move and look | WASD and mouse, or arrow keys to look |
 | Fire and aim | Left click or F to fire, hold right click to zoom |
-| Switch weapon or reload | 1, 2, scroll wheel or R to reload |
+| Switch weapon and reload | 1, 2 or scroll wheel to switch, R to reload |
 | Pick up and use equipment | E to pick up, Q to use |
-| Sprint, jump and crouch | Shift, Space and C |
+| Sprint and jump | Shift and Space |
+| Crouch, slide and go prone | Hold C, press C while sprinting, toggle Z |
+| Vault and climb | Move toward a low edge and press Space, or face the ladder at a valley tower and press Space |
 | Night vision | N |
-| Scoreboard and pause | Hold Tab for scores, Esc or P to pause |
+| Map and inventory | M or the Map button |
+| Scoreboard and pause | Hold Tab for scores, Esc or P for the menu |
 
-For touch screens, play in landscape. Move with the left stick, drag on the right to look and drag on the fire button to aim while firing. Tap the crosshair for zoom.
+On touch screens use landscape orientation. Move on the left stick and drag the right side to look. Drag the fire button to aim while shooting. Tap the crosshair to zoom.
 
-## Play offline
+**Settings** includes look, aim and touch sensitivity, field of view, graphics quality, contact or projected shadows, lighting, rain, camera motion, audio and FPS. Start on Medium. Dynamic shadows use WebGL. The software renderer uses simpler shading, weather and contact shadows. Optional radio speech requires a local English system voice. All objective text is visible without sound.
 
-Open https://pyc-gammble.vercel.app/ once with an internet connection. Wait for **Offline ready**, then use the same URL in that browser. Browser data must be retained. Private browsing or clearing site data can remove the saved game.
+## Offline
 
-The Settings panel also provides a standalone HTML edition for desktop browsers. Save the file and open it in a current version of Chrome, Edge, Safari or Firefox. The standalone edition embeds the models, engine, all arenas, fonts and artwork and blocks external network connections.
+Visit the game online and wait for **Offline ready** before disconnecting. Reopen the same address in the same browser. Reload after **Update ready** to load a newer release. Clearing site data removes cached resources and local progress.
 
-## Running locally
+For a portable copy choose **Settings → Save a standalone offline copy**. Open the saved HTML in a current desktop browser. The file contains the engine, game, fonts and images. A content security policy blocks network requests. Multiplayer is available only on the hosted edition. A local file has separate storage from the hosted game, and some browsers restrict file storage.
 
-Run `npm run build` from the repository root to generate the offline HTML file and service worker. The static website is in `dist/`. Serve that folder over HTTP. From the repository root, run `python3 -m http.server 8080 --directory dist` and open http://localhost:8080. No bundler or dependency installation is required. Run `npm test` with Node.js 22 or later for the simulation tests. Vercel serves the same directory via `vercel.json`.
+## Development
 
-The 3D renderer uses WebGL 2 and adapts its resolution. A simpler software renderer can display the same game when graphics acceleration is unavailable. Performance depends on the device and browser. Audio starts after interaction. Graphics, controls and loadout preferences are stored locally.
+Use Node.js 22 or later. Run `npm ci`, then `npm run check` to build, run the test suite and check the offline cache and embedded modules. Run `python3 -m http.server 8080 --directory dist` for a solo server at http://localhost:8080. Vercel runs `node build.mjs`, serves `dist/` and hosts the WebSocket endpoint at `api/room.js`. Generated offline and service worker files stay out of source control.
+
+The browser simulation runs in `dist/match.js`. Rule sets live in `modes.js` and campaign state in `story.js`. Rendering is split across `view.js`, arena builders, character and prop geometry, the HUD and a software rasterizer. The transport, room lifecycle and replicated state live in `relay.js`, `room.js` and `sync.js`. Checks use simulated inputs and mock canvas buffers for geometry tests. They do not certify frame rates or audio on every device.
 
 ## Credits
 
-Original arena layouts, procedural models, HUD, game logic and synthesized audio. Menu and landscape artwork generated for this project. Three.js r180 including RoundedBoxGeometry is distributed under its MIT license in `dist/lib/`. Local font subsets include Inter, Barlow Condensed, Oswald and DM Mono. Their Open Font Licenses are in `dist/assets/`.
+Original game logic, procedural models, animation and synthesized audio. Menu and landscape artwork generated for the project. Three.js r180, RoundedBoxGeometry and PeerJS are distributed with licenses in `dist/lib/`. Inter, Barlow Condensed, Oswald and DM Mono include their Open Font Licenses in `dist/assets/`. The relay uses the npm package ws.
+

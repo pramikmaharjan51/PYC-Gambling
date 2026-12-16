@@ -1,6 +1,6 @@
 import * as T from './lib/three.module.min.js'
 import {materials} from './operators.js'
-import {soldier} from './characters.js'
+import {soldier,expression} from './characters.js'
 import {raster} from './raster.js'
 
 export function showroom(canvas,options){
@@ -19,7 +19,7 @@ export function showroom(canvas,options){
  let model,turn=.34,drag=null,zoom=false,request,last=0,dirty=true
  function show(){
    if(model)stage.remove(model)
-   model=models[options.hero]??=soldier(false,mats,options.hero,true)
+   model=models[options.hero*3+options.style]??=soldier(false,mats,options.hero,true,options.style)
    stage.add(model);turn=.34;dirty=true
  }
  function size(){
@@ -40,6 +40,7 @@ export function showroom(canvas,options){
    last=time;dirty=false
    const {upper,legs,arms,head}=model.userData
    const breathing=options.motion?Math.sin(time*.002):0
+   expression(model,options.motion?time*.001:0)
    upper.position.y=.0045*breathing
    arms[0].rotation.z=-.025*breathing;arms[1].rotation.x=.083+.022*breathing
    legs[0].rotation.x=-.104;legs[1].rotation.x=.078

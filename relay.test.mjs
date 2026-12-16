@@ -13,7 +13,7 @@ test('Separate WebSocket clients play through the server with WebRTC and local c
  const ws=globalThis.WebSocket,bc=globalThis.BroadcastChannel
  globalThis.BroadcastChannel=undefined
  globalThis.WebSocket=class extends WebSocket{constructor(url){super(url,{origin:'http://'+addr});all.push(this)}}
- const cfg={map:3,difficulty:1,limit:15,name:'River',primary:1,kit:2,hero:0}
+ const cfg={mode:1,minutes:2,map:3,difficulty:1,limit:15,name:'River',primary:1,kit:2,hero:0}
  const hook={status(){},error(s){errors.push(s)},start(o,room){room.attach(new Match(o,(k,d)=>room.record(k,d)),()=>{})}}
  const host=new Room(cfg,hook),guest=new Room({...cfg,name:'Mica',code:host.code},hook)
  t.after(()=>{
@@ -27,6 +27,7 @@ test('Separate WebSocket clients play through the server with WebRTC and local c
  assert.equal(host.seats[4].name,'Mica');assert.ok(guest.link.relay)
  host.begin();await until(()=>guest.live)
  guest.replica.queue.push('fire')
+ assert.equal(guest.match.clock,120);assert.equal(guest.match.opt.mode,1)
  const ammo=guest.match.gun.ammo
  guest.step(.03,performance.now()+50,input())
  await until(()=>host.match.units[4].arms[0].ammo===ammo-1)

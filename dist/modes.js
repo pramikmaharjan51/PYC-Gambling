@@ -2,7 +2,7 @@ export const rules=[
  {name:'Team Deathmatch',short:'Classic TDM',desc:'Every elimination counts. Reach the score limit first or lead when five minutes expire.'},
  {name:'Timed TDM',short:'Timed TDM',desc:'No score cap. The highest team score when the clock expires wins. Equal scores are a draw.'},
  {name:'Gun Rush',short:'Gun Rush',desc:'Arcade · Start with Kestrel. Every elimination changes your primary and refills it. Reach the score limit or lead at three minutes.'},
- {name:'King of the Hill',short:'King of the Hill',desc:'Arcade · Stay inside the gold ring to earn one point per second for your team. Both teams in the ring stops scoring. The hill moves every 35 seconds. First to 60 or the leader after five minutes wins.'}
+ {name:'King of the Hill',short:'King of the Hill',desc:'Arcade · Stay inside the gold ring to earn one point per second for your team. Scoring pauses while both teams occupy the ring. The hill moves every 35 seconds. First to 60 or the leader after five minutes wins.'}
 ]
 export function modeConfig(o){
  return {mode:[0,1,2,3].includes(o.mode)?o.mode:0,minutes:[2,5,10].includes(o.minutes)?o.minutes:5}

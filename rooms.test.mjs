@@ -62,3 +62,28 @@ test('Two independent game instances join, play, sync movement and recover from 
  assert.equal(host.match.units[4].human,false)
  host.step(.1,performance.now()+500,input())
 })
+test('Eight independent seats can join and a ninth connection is rejected',async t=>{
+ const faults=[],expected=new Set([1,2,3,4,5,6,7])
+ const hook={status(){},error(s){faults.push(s)},start(o,room){room.attach(new Match(o),()=>{})}}
+ const host=new Room({...cfg,mode:2},hook)
+ const clients=[]
+ t.after(()=>{for(const r of clients)r.shutdown();host.shutdown()})
+ host.broker=()=>{}
+ await host.connect()
+ for(let id=0;id<8;id++){
+   const player=new Room({...cfg,name:'Guest '+id,code:host.code},hook)
+   player.broker=()=>{}
+   clients.push(player)
+   await player.connect()
+   for(let n=0;n<80&&player.id<0&&!player.closed;n++)await sleep(5)
+   if(id<7)assert.ok(expected.delete(player.id))
+ }
+ assert.equal(host.links.size,7)
+ assert.equal(expected.size,0)
+ assert.ok(clients[7].closed)
+ assert.match(faults[0],/full/)
+ host.begin()
+ for(let n=0;n<80&&clients.slice(0,7).some(v=>!v.live);n++)await sleep(5)
+ assert.ok(clients.slice(0,7).every(v=>v.live&&v.match.opt.mode===2))
+ assert.ok(host.match.units.every(p=>p.human))
+})
