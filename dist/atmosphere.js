@@ -30,6 +30,7 @@ export function atmosphere(scene,arena,opt){
   const blend=1-Math.abs(light*2-1)
   const wet=opt.weather===2
   sun.position.set(28*Math.cos(phase),18+17*light,-23+16*Math.sin(phase))
+  if(opt.map===3)sun.position.multiplyScalar(3)
   sun.color.copy(cold).lerp(day,light).lerp(warm,blend*.82)
   sun.intensity=(.42+light*(sunPower-.42))*(wet?.57:1)
   hemi.intensity=(.67+light*(ambient-.67))*(wet?.92:1)

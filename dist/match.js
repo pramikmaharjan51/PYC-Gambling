@@ -19,9 +19,11 @@ export const levels=['Recruit','Regular','Veteran']
 export const arenas=[
  {name:'Frostline',region:'Himalayas, Nepal',sky:'sky'},
  {name:'Pine Ridge',region:'Shivapuri, Nepal',sky:'forest'},
- {name:'Old Quarter',region:'Kathmandu, Nepal',sky:'city'}
+ {name:'Old Quarter',region:'Kathmandu, Nepal',sky:'city'},
+ {name:'River Valley',region:'Langtang, Nepal',sky:'city'}
 ]
-export const W=24,D=22,walls=[]
+export let W=24,D=22
+export const walls=[]
 const wall=(x,z,w,d,h,kind,paint=0,label='')=>walls.push({x,z,w,d,h,kind,paint,label,l:x-w/2,r:x+w/2,n:z-d/2,s:z+d/2})
 let current=-1
 // Only one local round is active. Both renderers and the simulation share these solids.
@@ -29,7 +31,38 @@ export function selectArena(index=0){
  if(index===current)return
  current=index
  walls.length=0
- const forest=index===1,city=index===2
+ const forest=index===1,city=index===2,large=index===3
+ W=large?72:24;D=large?72:22
+ if(large){
+  for(let i of [-1,1]){
+   wall(0,i*(D+.3),W*2,.6,1.75,'rim')
+   wall(i*(W+.3),0,.6,D*2,1.75,'rim')
+  }
+  const houses=[[-50,-51],[-52,-25],[-59,15],[-48,52],[-17,-52],[-16,-17],[-17,31],[14,-56],[14,24],[17,-27],[45,17],[53,53],[48,-22],[58,-53]]
+  houses.forEach(([x,z],i)=>{
+   wall(x,z-4.4,10.2,.43,3.72,'hut',i)
+   for(let k of [-1,1]){
+    wall(x+k*4.9,z,.42,8.8,3.72,'hut',i)
+    wall(x+k*3.14,z+4.4,3.9,.43,3.72,'hut',i)
+   }
+   wall(x+2,z-2,2.66,1.83,.92,'crate',i%2)
+  })
+  for(const d of [-1,1]){
+   wall(22*d,13*d,5.8,5.5,4.7,'ladder')
+   wall(45*d,33*d,4.2,4.4,5.3,'ladder')
+   wall(-9*d,34*d,5.1,4.5,3.7,'ladder')
+   for(let [x,z] of [[12,7],[9,-39],[28,50],[20,20],[8,-24],[36,5],[17,38],[55,31],[52,-32],[41,-57],[56,65],[26,-32]]){
+    if(free(x*d,z*d,2.6))wall(x*d,z*d,3.7,2.4,1.63,'crate',1)
+   }
+  }
+  let seed=485
+  const next=()=>{seed=(seed*16807)%2147483647;return seed/2147483647}
+  for(let i=0;i<420;i++){
+   const x=Math.round(next()*134-67),z=Math.round(next()*134-67)
+   if(Math.abs(x)<7||Math.abs(z)<5||Math.abs(Math.abs(z)-41)<6||Math.abs(Math.abs(x)-32)<7||Math.hypot(x,z)<24||!free(x,z,3)||houses.some(a=>Math.abs(x-a[0])<7&&Math.abs(z-a[1])<7))continue
+   wall(x,z,.63,.63,next()*8+6,'tree')
+  }
+ }else{
 // Mirror the perimeter bases and flank routes, offsetting the mid lane.
 for(let i of [-1,1]){
  wall(0,i*(D+.36),2*W+1,.72,forest?1.55:2.55,'rim')
@@ -63,6 +96,9 @@ if(forest){
 }else if(city){
  for(const k of [-1,1])wall(k*2.8,0,1.7,2.6,1.14,'block')
 }else wall(0,0,4.9,1.1,1.03,'block')
+ }
+ width=W*2;depth=D*2;count=width*depth
+ coords=Array.from({length:count},(_,i)=>({x:i%width-W+.5,y:0,z:Math.floor(i/width)-D+.5}))
  walk=coords.map(p=>free(p.x,p.z,.43))
  edges=coords.map((_,i)=>walk[i]?[1,-1,width,-width].map(d=>d+i).filter(n=>walk[n]&&Math.abs(coords[n].x-coords[i].x)<2):[])
 }
@@ -86,9 +122,7 @@ export function obstruction(x,y,z,a,b,c,far,pad=0){
 export function clear(p,q,h=1.47,k=1.2,pad=0){
  return obstruction(p.x,p.y+h,p.z,q.x-p.x,(q.y||0)+k-p.y-h,q.z-p.z,1,pad)>=.999
 }
-const width=W*2, depth=D*2, count=width*depth
-const coords=Array.from({length:count},(_,i)=>({x:i%width-W+.5,y:0,z:Math.floor(i/width)-D+.5}))
-let walk,edges
+let width,depth,count,coords,walk,edges
 selectArena()
 function cell(p){
  const idx=Math.floor(p.x+W)+Math.floor(p.z+D)*width
@@ -144,14 +178,21 @@ export class Match {
   for(const unit of this.units)this.spawn(unit,true)
   this.items=[]
   for(let s of [-1,1]) for(const [x,z,kind,id] of spawnGear)this.items.push({x:s*x,y:0,z:s*z,kind,id:kind&&s<0?(id+1)%3:id,wait:0})
+  if(this.opt.map===3){
+   for(let [i,b] of walls.filter(q=>q.kind==='hut'&&q.w>=9).entries())this.items.push({x:b.x,y:0,z:b.z+4.4,kind:i%2,id:i%3,wait:0})
+  }
   this.near=null
  }
  spawn(p,first=false){
   const num=p.id%4,t=p.team?-1:1
   let x=initial[num][0]*t,z=initial[num][1]*t
+  if(this.opt.map===3){
+    x=[0,-4,6,10][num]*t;z=[57,53,53,48][num]*t
+    if(!free(x,z,.34)){x=0;z=(55-num*2)*t}
+  }
   if(!first){
     let best=-Infinity
-    for(let f of fallback){
+    for(let f of (this.opt.map===3?[[0,58],[0,25],[-31,38],[29,31],[12,47],[-48,41],[38,41],[0,40]]:fallback)){
       const q={x:f[0]*t,z:f[1]*t,y:0}
       if(!free(q.x,q.z))continue
       let cost=random(0,6)
@@ -372,8 +413,13 @@ export class Match {
    p.eye=mix(p.eye,p.slide?.79:u.prone?.54:u.duck?1.03:1.6,1-Math.exp(-dt*15))
    p.ads=mix(p.ads,u.aim&&!p.reload&&!p.swap&&!p.vault?1:0,1-Math.exp(-dt*19))
    if(u.jump&&p.ground&&!p.vault){
+    const ladder=walls.find(b=>b.kind==='ladder'&&Math.abs(p.x-b.x)<1.07&&p.z>b.s&&p.z-b.s<1.64&&c>.32)
+    if(ladder){
+     p.vault={t:0,x:p.x,z:p.z,y:p.y,toX:ladder.x,toZ:ladder.s-.64,toY:ladder.h,duration:1.45,ladder:true}
+     p.slide=0;p.vx=p.vy=p.vz=0
+    }
     const box=walls.find(b=>b.kind!=='rim'&&b.h>p.y+.4&&b.h<=p.y+2.4&&p.x+s*1.04>b.l&&p.x+s*1.04<b.r&&p.z-c*1.04>b.n&&p.z-c*1.04<b.s)
-    if(box&&u.z>.1){
+    if(box&&!p.vault&&u.z>.1){
      const x=clamp(p.x+s*1.38,box.l+.31,box.r-.31),z=clamp(p.z-c*1.38,box.n+.31,box.s-.31)
      if(!walls.some(b=>b!==box&&b.h>box.h&&x>b.l-.34&&x<b.r+.34&&z>b.n-.34&&z<b.s+.34)){
       p.vault={t:0,x:p.x,z:p.z,y:p.y,toX:x,toZ:z,toY:box.h,duration:.26+.14*(box.h-p.y)}
@@ -385,8 +431,8 @@ export class Match {
    u.jump=false
    if(p.vault){
     const v=p.vault,t=v.t=Math.min(1,v.t+dt/v.duration)
-    const h=Math.min(1,t/.58),f=clamp((t-.41)/.59,0,1),curve=f*f*(3-2*f)
-    p.y=mix(v.y,v.toY,1-(1-h)**2)+.18*Math.sin(t*Math.PI)
+    const h=Math.min(1,t/(v.ladder?.84:.58)),f=clamp((t-(v.ladder?.8:.41))/(v.ladder?.2:.59),0,1),curve=f*f*(3-2*f)
+    p.y=mix(v.y,v.toY,v.ladder?h:1-(1-h)**2)+.18*Math.sin(t*Math.PI)
     p.x=mix(v.x,v.toX,curve);p.z=mix(v.z,v.toZ,curve)
     if(t===1){p.vault=null;p.y=v.toY;p.ground=true;this.tell(p,'land')}
     return

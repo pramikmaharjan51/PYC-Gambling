@@ -80,7 +80,7 @@ function openPanel(id,detail=''){
  if(id==='online'){
   html='<div id="entry"><label class="control">Call sign <input id="playerName" maxlength="12" value="Player" autocomplete="off"></label><button class="primary" id="createRoom">Create room</button><h3>Join a friend</h3><div class="join"><input id="codeInput" aria-label="Room code" maxlength="8" placeholder="ROOM CODE" autocomplete="off"><button class="secondary" id="joinRoom">Join</button></div></div>'
   html+='<div id="members" hidden><h3>Room code</h3><div class="join"><b id="invite"></b><button id="copyInvite" class="secondary">Copy link</button></div><p id="arenaInfo"></p><div id="roster"></div><button id="launch" class="primary" hidden>Start together</button></div>'
-  html+='<p id="roomStatus" role="status"></p><p id="roomNote">2–8 players · Friends with the code can join. The host selects the map and score limit under Start Match. Bots fill empty slots. Keep the host tab open. Direct connections use PeerJS signaling and may share network addresses with players.</p>'
+  html+='<p id="roomStatus" role="status"></p><p id="roomNote">2–8 players · Friends with the code can join. The host selects the map and score limit under Start Match. Bots fill empty slots. Keep the host tab open. Rooms use a temporary relay. Direct connections use PeerJS signaling and may share network addresses with players.</p>'
  }else if(id==='operators'){
   html='<div class="characters"><div id="stage"><canvas id="model" aria-label="Drag to rotate the 3D character"></canvas></div><div class="choices"><h3>Choose a character</h3>'+group('hero',['Ridge<small>Fur mantle · Braided beard</small>','Flint<small>Crimson mohawk · Shades</small>','Slate<small>Leather jacket · High collar</small>'])+'<div class="detailBtns"><button class="secondary" id="turn">Turn</button><button class="secondary" id="zoom">Zoom</button></div></div></div>'
  }else if(id==='loadout'){
@@ -105,7 +105,7 @@ function openPanel(id,detail=''){
   html+='<p>Dynamic shadows use WebGL. Ultra raises the render resolution and shadow detail. The software fallback uses simpler lighting.</p>'
   html+='<h3>Camera motion</h3>'+group('motion',['Reduced','Full'])
   html+='<label class="control">Show frame rate<input data-toggle="fps" type="checkbox" '+(opts.fps?'checked':'')+'></label>'
-  if(location.protocol==='https:'||location.hostname==='127.0.0.1')html+='<a id="saveFile" href="PYC-gammble-offline.html" download>Save a standalone offline copy</a>'
+  if(!portable&&(location.protocol==='https:'||location.hostname==='127.0.0.1'))html+='<a id="saveFile" href="PYC-gammble-offline.html" download>Save a standalone offline copy</a>'
  }else if(id==='pause'){
   html='<h3>'+arenas[opts.map].name+' &nbsp; / &nbsp; '+(room?'Room '+room.code:levels[opts.difficulty]+' bots')+'</h3>'+results()
   button('Settings',()=>openPanel('settings'),true);button('Controls',()=>openPanel('controls'),true)
@@ -355,7 +355,7 @@ function frame(now){
 }
 requestAnimationFrame(frame)
 
-const portable=!!document.querySelector('#offline.ready')
+const portable=document.body.hasAttribute('data-portable')
 let room=null,networkLoop=null
 function disconnect(){
  clearInterval(networkLoop);networkLoop=null

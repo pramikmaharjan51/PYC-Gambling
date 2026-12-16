@@ -1,3 +1,4 @@
+import {buildValley} from './valley.js'
 import {buildForest} from './woods.js'
 import * as T from './lib/three.module.min.js'
 import {Batch,paint,grain,V,glow} from './model.js'
@@ -82,7 +83,7 @@ function placard(text,bg,ink,sub){
  })})
 }
 export function buildArena(scene,skyTex,settings,sheets){
- const forest=settings.map===1,city=settings.map===2,winter=!forest&&!city
+ const large=settings.map===3,forest=settings.map===1,city=settings.map===2||large,winter=!forest&&!city
  seed=639
  scene.background=new T.Color(0x8eb1d3)
  scene.fog=new T.FogExp2(forest?0x9baeb6:city?0xffe7c1:0xbcd4e7,forest?.025:.013)
@@ -102,6 +103,14 @@ export function buildArena(scene,skyTex,settings,sheets){
  Object.assign(sun.shadow.camera,{left:-37,right:37,bottom:-37,top:37,near:1,far:108})
  sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00023;sun.shadow.normalBias=.028
  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;scene.add(sun)
+ if(large){
+  scene.fog.density=.0082
+  Object.assign(sun.shadow.camera,{left:-100,right:100,bottom:-100,top:100,far:260})
+  sun.shadow.camera.updateProjectionMatrix()
+  const animate=buildValley(scene,sheets,rnd)
+  let time=0
+  return {sky,sun,update(dt,cam){sky.position.copy(cam.position);time+=dt;animate(time)}}
+ }
  if(forest){
   hemi.intensity=1.57;sun.intensity=2.54
   buildForest(scene,sheets,rnd)

@@ -14,7 +14,7 @@ export function seatOrder(id){
  return [id,...ids.filter(j=>j!==id&&(j>>2)===(id>>2)),...ids.filter(j=>(j>>2)!==(id>>2))]
 }
 export function guestOptions(data,id){
- if(!data?.seats||![0,1,2].includes(data.map)||![15,30,50].includes(data.limit)||![0,1,2].includes(data.difficulty))throw Error('Incompatible match')
+ if(!data?.seats||![0,1,2,3].includes(data.map)||![15,30,50].includes(data.limit)||![0,1,2].includes(data.difficulty))throw Error('Incompatible match')
  const order=seatOrder(id)
  return {map:data.map,difficulty:data.difficulty,limit:data.limit,seats:order.map(j=>data.seats[j]?member(data.seats[j]):null),ids:order}
 }

@@ -1,3 +1,4 @@
+import {relay} from './relay.js'
 import {member,commands,capture,snapshot,Replica,guestOptions} from './sync.js'
 import {input} from './match.js'
 const pool='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -13,7 +14,7 @@ export class Room{
   this.id=this.host?0:-1
   this.seats=Array(8).fill(null);this.links=new Map();this.fx=[];this.ready=new Set()
   if(this.host)this.seats[0]=this.profile
-  this.token=rand();this.status='Connecting to online service…'
+  this.token=rand();this.nonce=rand()+rand();this.status='Connecting to online service…'
   this.timers=[]
  }
  later(fn,time){this.timers.push(setTimeout(()=>{if(!this.closed)fn()},time))}
@@ -26,9 +27,10 @@ export class Room{
    this.bus.onmessage=({data})=>this.local(data)
    if(!this.host)this.bus.postMessage({t:'find',token:this.token})
   }
-  if(this.host)this.broker()
+  const ws=globalThis.location?.protocol==='https:'&&typeof WebSocket==='function'?'wss://'+location.host+'/api/room':this.relayURL
+  if(this.host){if(ws)relay(this,ws);this.broker()}
   else{
-   this.later(()=>{if(!this.link)this.broker()},300)
+   this.later(()=>{if(!this.link){if(ws)relay(this,ws);else this.broker()}},300)
    this.later(()=>{if(this.id<0)this.fail('Room unavailable. Check the code and the host connection.')},21000)
   }
  }
@@ -59,7 +61,7 @@ export class Room{
    const peer=this.peer=new window.Peer(prefix+(this.host?this.code:'guest-'+rand()),{secure:true,debug:0})
    peer.on('open',()=>{
     if(this.closed)return
-    if(this.host){this.online=true;this.message('Online · Waiting for friends');return}
+    if(this.host){this.online=true;if(!this.relayOnline)this.message('Online · Waiting for friends');return}
     if(this.link)return
     const link=peer.connect(prefix+this.code,{serialization:'json',reliable:true})
     this.link=link
@@ -78,15 +80,15 @@ export class Room{
     this.later(()=>{if(link.seat===undefined)link.close()},9000)
    })
    peer.on('error',e=>{
-    if(this.closed||this.started||this.link?.open)return
+    if(this.closed||this.started||this.relayOnline||this.link?.open)return
     if(this.host)this.message('Online signaling unavailable. Only tabs on this device can join.')
     else this.fail(e.type==='peer-unavailable'?'No room found. Confirm the host is online.':'Cannot connect. Try another network or host.')
    })
    peer.on('disconnected',()=>{
-    if(!this.closed&&!this.started&&this.host)this.message('Signaling offline · Existing connections can still play')
+    if(!this.closed&&!this.started&&!this.relayOnline&&this.host)this.message('Signaling offline · Existing connections can still play')
    })
-   this.later(()=>{if(this.host&&!this.online&&!this.started)this.message('Online service unavailable. Only tabs on this device can join.')},12000)
-  }catch{if(this.host)this.message('WebRTC unavailable. Local tabs only.');else this.fail('This browser could not start a connection.')}
+   this.later(()=>{if(this.host&&!this.online&&!this.relayOnline&&!this.started)this.message('Online service unavailable. Only tabs on this device can join.')},12000)
+  }catch{if(this.relayOnline)return;if(this.host)this.message('WebRTC unavailable. Local tabs only.');else this.fail('This browser could not start a connection.')}
  }
  hello(){safeSend(this.link,{t:'hello',profile:this.profile})}
  admit(link,profile){
@@ -205,6 +207,6 @@ export class Room{
   this.closed=true
   this.timers.forEach(clearTimeout)
   if(!this.finished){if(this.host)this.broadcast({t:'leave'});else safeSend(this.link,{t:'leave'})}
-  this.bus?.close();this.peer?.destroy()
+  this.closeRelay?.();this.bus?.close();this.peer?.destroy()
  }
 }

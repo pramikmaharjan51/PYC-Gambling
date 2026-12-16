@@ -40,7 +40,7 @@ for(const file of files.filter(f=>f.endsWith('.js')&&f!=='offline.js')){
 const css=asText('style.css').replace(/url\((assets\/[^)]+)\)/g,(_,link)=>'url('+asset(link)+')')
 const credits=files.filter(f=>f.endsWith('.txt')).map(asText).join('\n\n').replaceAll('&','&amp;').replaceAll('<','&lt;')
 const csp="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src 'none'; base-uri 'none'"
-const html=asText('index.html')
+const html=asText('index.html').replace('<body>','<body data-portable>')
  .replace('<meta charset="utf-8">','<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="'+csp+'">')
  .replace(/<link rel="preload".*>\n/g,'')
  .replaceAll('emblem.svg',asset('emblem.svg'))
