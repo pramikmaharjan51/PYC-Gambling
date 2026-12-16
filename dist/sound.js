@@ -126,7 +126,7 @@ export class AudioBus{
       play('sine',102,43,.12,.18*gain,pan)
       play('noise',4200,2200,.122,.086*gain,pan,.04)
      }else{
-      const weapon=d.arms[d.slot].id,cue=weapon===1?'burst':weapon===2?'sniper':weapon===3?'shotgun':'gunshot'
+      const weapon=d.arms[d.slot].id,cue=weapon<=1?'burst':weapon===2?'sniper':weapon===3?'shotgun':'gunshot'
       if(this.playSfx(cue,gain))return
       const a=arms[weapon].voice*(.925+Math.random()*.115)
       play('noise',dist?2200:7500,290,.31/a,.92*gain,pan)
