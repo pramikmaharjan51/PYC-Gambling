@@ -17,9 +17,9 @@ export function materials(sheets={}){
 // Original first-person props, all in camera space. Forward is local -Z.
 export function prop(id,mats,hero=2,style=0,finish=0){
  const root=new T.Group(),b=new Batch(),hands=new Batch(),glint=new Batch()
- const tint=[accents[id],0xe4a351,0x56d8ca][finish],compact=id===4,long=id===2,heavy=id===3
- const body=finish===1?0x9d7345:finish===2?0x1d6264:[0x3a4752,0x263139,0xb9b6a6,0x69453b,0x343e46][id]
- const len=[.53,.37,.68,.52,.225][id],width=heavy?.096:compact?.068:.084
+ const tint=[accents[id%5],0xe4a351,0x56d8ca][finish],compact=id>=4,long=id===2,heavy=id===3
+ const body=finish===1?0x9d7345:finish===2?0x1d6264:[0x4a3425,0xb6a078,0xb9b6a6,0x30363c,0x343e46,0x252a30][id]
+ const len=[.61,.62,.68,.52,.225,.19][id],width=heavy?.096:compact?.068:.084
  const back=compact?.067:.23,r=width/2
  const box=(...a)=>b.box(...a)
  box(0,0,(-len*.69+back)/2,width,.106,len*.69+back,body,[],.009)
@@ -134,26 +134,42 @@ export function prop(id,mats,hero=2,style=0,finish=0){
  for(let k of [-1,1])box(k*.018,.003,barrelEnd-.012,.008,.014,.028,shadow,[],.002)
  // Weapon-specific magazine, stock and accessory profiles.
  if(id===0){
-  // Kestrel: 5.56 rifle with curved magazine, adjustable stock and holographic optic.
-  box(0,-.116,.105,.061,.19,.105,shadow,[.1,0,0],.012)
-  box(0,-.17,.117,.055,.095,.085,body,[.14,0,0],.01)
-  for(let z=.075;z<.17;z+=.024)box(0,-.155,z,.061,.009,.009,edge)
-  box(0,-.004,.285,.075,.085,.24,rubber,[],.018)
-  box(0,.026,.323,.081,.052,.12,body,[],.012)
-  box(0,.122,-.11,.071,.048,.12,shadow,[],.006)
-  box(0,.149,-.11,.043,.01,.09,tint,[],.003)
-  for(let k of [-1,1])box(k*.037,.132,-.11,.008,.035,.09,edge)
-  box(.057,.02,.03,.024,.024,.06,shadow,[],.004)
+  // AK-74: classic wood stock and handguards, stamped receiver, curved magazine.
+  box(0,-.004,.295,.09,.145,.28,0x70401f,[],.025)
+  box(0,.014,.292,.093,.032,.23,0x985b2c,[],.018)
+  box(0,-.014,.28,.083,.018,.22,0x4b2d1d,[],.008)
+  box(0,-.008,-.27,.098,.085,.25,0x8b5428,[],.018)
+  box(0,.035,-.27,.098,.025,.23,0xa16a35,[],.012)
+  box(0,-.09,.105,.064,.18,.11,0x262b30,[.12,0,0],.01)
+  // Curved magazine represented as a tapered, curved game prop.
+  box(0,-.16,.12,.064,.09,.08,0x282b2d,[.12,0,0],.01)
+  box(0,-.205,.145,.057,.08,.072,0x303236,[.25,0,0],.01)
+  box(0,-.24,.18,.049,.065,.06,0x303236,[.35,0,0],.008)
+  box(0,-.27,.205,.043,.035,.044,0x1b2024,[.35,0,0],.006)
+  box(0,.119,-.08,.044,.035,.12,0x24282b,[],.005)
+  box(0,.142,-.08,.028,.012,.09,0x454b50,[],.003)
+  for(const k of [-1,1]){
+   box(k*.051,-.005,-.26,.009,.047,.19,0x4c3020,[],.006)
+   for(let z=-.32;z<-.17;z+=.045)box(k*.056,-.004,z,.006,.012,.02,0xb17a43)
+  }
  }else if(id===1){
-  // Ion: compact SMG with short receiver, vertical foregrip and folding stock.
-  box(0,-.113,.09,.056,.16,.076,shadow,[.08,0,0],.01)
-  box(0,-.16,.101,.051,.075,.06,body,[.08,0,0],.009)
-  box(0,-.055,-.19,.052,.13,.067,rubber,[.12,0,0],.012)
-  box(0,.11,-.095,.055,.036,.1,shadow,[],.006)
-  for(let k of [-1,1])box(k*.044,.01,.23,.014,.023,.12,alloy,[0,0,k*.12],.004)
-  box(0,.118,-.08,.042,.009,.08,tint,[],.002)
+  // FN SCAR: tan polymer handguard and stock, angular receiver and box magazine.
+  box(0,-.004,.29,.087,.102,.24,0xb49b6c,[],.018)
+  box(0,.028,.3,.088,.034,.21,0xc4ad7d,[],.012)
+  box(0,-.01,-.245,.101,.09,.29,0xb8a477,[],.014)
+  box(0,.04,-.24,.1,.024,.26,0xc9b58c,[],.009)
+  box(0,-.11,.105,.061,.19,.102,0x272d32,[.08,0,0],.01)
+  box(0,-.18,.12,.055,.13,.085,0x2b3035,[.08,0,0],.009)
+  box(0,-.014,.29,.072,.06,.2,0x242a30,[],.012)
+  box(0,.095,-.1,.074,.04,.14,0x343c43,[],.008)
+  box(0,.122,-.1,.045,.012,.12,0x161b20,[],.003)
+  for(const k of [-1,1]){
+   box(k*.054,.004,-.24,.01,.045,.22,0x776a50,[],.004)
+   for(let z=-.32;z<-.13;z+=.055)box(k*.06,.003,z,.006,.014,.025,0xe0c99a)
+  }
+  box(.058,.02,.04,.022,.025,.07,shadow,[],.004)
  }else if(id===2){
-  // Spectre: long precision rifle, heavy barrel, bipod, cheek rest and telescopic optic.
+  // Spectre: long precision rifle, telescopic optic, cheek rest and bipod.
   box(0,-.105,.19,.066,.18,.23,rubber,[.08,0,0],.015)
   box(0,-.151,.28,.059,.075,.17,body,[.08,0,0],.01)
   b.tube(0,.151,-.105,.044,.33,shadow,ax,28)
@@ -170,7 +186,7 @@ export function prop(id,mats,hero=2,style=0,finish=0){
    b.line([k*.11,-.25,-.31],[k*.11,-.25,-.04],.009,shadow,8)
   }
  }else if(id===3){
-  // Ember: pump-action shotgun with broad fore-end and tubular magazine.
+  // Pump-action shotgun: long barrel, tubular magazine and broad pump fore-end.
   box(0,-.088,.16,.069,.18,.18,rubber,[.08,0,0],.015)
   box(0,-.128,.21,.062,.095,.13,body,[.08,0,0],.01)
   b.tube(0,-.072,-.29,.022,.43,shadow,ax,18)
@@ -178,16 +194,29 @@ export function prop(id,mats,hero=2,style=0,finish=0){
   box(0,-.019,-.16,.115,.105,.2,body,[],.016)
   for(let z of [-.22,-.18,-.14,-.1])box(0,-.022,z,.12,.018,.012,alloy,[],.003)
   box(0,.119,-.07,.048,.023,.11,shadow,[],.004)
- }else{
-  // Lynx: compact pistol with slide serrations, trigger guard and textured grip.
-  box(0,.027,-.035,.077,.052,.18,alloy,[],.009)
-  box(0,.053,-.045,.061,.012,.16,shadow,[],.003)
+ }else if(id===4){
+  // Glock 17: squared polymer frame, long slide, textured grip and trigger guard.
+  box(0,.027,-.035,.077,.052,.18,0x3b4146,[],.009)
+  box(0,.053,-.045,.061,.012,.16,0x1b2024,[],.003)
   for(let z of [-.105,-.085,-.065,-.045])for(let k of [-1,1])
    box(k*.041,.037,z,.006,.025,.008,shadow,[],.002)
-  box(0,-.084,.105,.06,.14,.085,rubber,[.15,0,0],.01)
-  for(let z of [.075,.099,.123,.147])box(0,-.12,z,.064,.008,.012,edge)
+  box(0,-.084,.105,.06,.14,.085,0x242a2e,[.15,0,0],.01)
+  for(let z of [.075,.099,.123,.147])box(0,-.12,z,.064,.008,.012,0x4b5258)
   box(0,.089,-.095,.026,.02,.05,shadow,[],.003)
   glint.box(0,.1,-.095,.012,.004,.024,tint)
+  for(let k of [-1,1])for(let j=0;j<5;j++)box(k*.031,-.094,.09+j*.018,.006,.009,.009,0x596067)
+ }else{
+  // Makarov: compact all-metal slide, short grip and brown grip panels.
+  box(0,.024,-.028,.071,.048,.145,0x252a2e,[],.008)
+  box(0,.052,-.035,.064,.014,.14,0x15191d,[],.004)
+  box(0,-.068,.074,.052,.12,.07,0x34271f,[.12,0,0],.008)
+  box(0,-.066,.074,.055,.1,.012,0x754a2f,[.12,0,0],.004)
+  for(const k of [-1,1]){
+   box(k*.036,-.063,.074,.006,.086,.058,0x87583a,[.12,0,0],.004)
+   for(let j=0;j<4;j++)box(k*.04,-.07,.052+j*.014,.004,.006,.007,0x392a21)
+   for(let z of [-.09,-.07,-.05,-.03])box(k*.037,.035,z,.005,.02,.007,shadow)
+  }
+  box(0,.078,-.085,.018,.016,.025,edge,[],.003)
  }
  // Raised front and rear iron sights for non-scoped weapons.
  if(id!==2){
