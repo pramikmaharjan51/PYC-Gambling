@@ -1,3 +1,4 @@
+import {pose} from './posture.js'
 import {atmosphere} from './atmosphere.js'
 import {raster} from './raster.js'
 import * as T from './lib/three.module.min.js'
@@ -200,18 +201,10 @@ export async function initView(canvas,opt){
     }
     if(!visible)continue
     const moving=Math.min(1,Math.hypot(u.vx,u.vz)/3.5),gait=Math.sin(u.leg)
-    body.position.set(u.x,u.y,u.z);body.rotation.y=-u.yaw
-    const duck=clamp((1.6-u.eye)/.58,0,1)
-    const collapsed=clamp((1-u.eye)/.45,0,1)
-    body.scale.y=1-duck*.26-collapsed*.27
-    body.rotation.x=-.25*collapsed
-    body.rotation.z=u.hurt*.17
+    pose(body,u,gait,moving,opt)
     let {upper,legs,shins,feet,arms:loadArms,head,tool}=body.userData
     const breathe=Math.sin(2*t+i)
     upper.position.y=.018*Math.sin(u.leg*2)*moving+.004*breathe-.006
-    upper.rotation.x=-.048*moving+u.gunKick*.026+.026-duck*.101+u.hurt*.134
-    upper.rotation.z=Math.cos(u.leg)*.041*moving
-    upper.rotation.y=.053*gait*moving
     head.rotation.x=u.pitch*.53+.04*breathe
     head.rotation.y=-upper.rotation.y*.8+.036*Math.sin(1.27*t+i)
     const reload=u.reload?Math.sin(Math.PI*u.reload/arms[u.arms[0].id].reload):0

@@ -18,7 +18,7 @@ export class AudioBus{
   }catch{this.ctx=null}
  }
  volume(){
-  if(this.master)this.master.gain.setTargetAtTime(this.opt.muted?0:this.opt.volume/100,this.ctx.currentTime,.026)
+  if(this.ctx&&this.master)this.master.gain.setTargetAtTime(this.opt.muted?0:this.opt.volume/100,this.ctx.currentTime,.026)
  }
  ambience(on){if(this.wind)this.wind.gain.setTargetAtTime(on?.072:0,this.ctx.currentTime,.25)}
  layer(mode,start,end,duration,amount,pan=0,offset=0){

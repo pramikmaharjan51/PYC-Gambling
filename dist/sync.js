@@ -25,7 +25,7 @@ export function commands(m,p,packet){
  u.x=num(packet.x,-1,1);u.z=num(packet.z,-1,1)
  for(const k of ['shoot','aim','run','duck','prone'])u[k]=packet[k]===true
  u.jump||=packet.jump===true
- p.yaw=num(packet.yaw,-Math.PI,Math.PI)
+ p.yaw=angle(num(packet.yaw,-100,100))
  p.pitch=num(packet.pitch,-1.36,1.36)
  if(Array.isArray(packet.keys))for(const k of packet.keys.slice(0,6)){
   if(k==='fire')m.shoot(p)

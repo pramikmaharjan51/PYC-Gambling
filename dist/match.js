@@ -173,7 +173,7 @@ export class Match {
   this.opt={map:0,difficulty:1,limit:30,primary:0,kit:0,...options}
   selectArena(this.opt.map)
   this.notify=event;this.time=0;this.clock=300;this.scores=[0,0];this.done=false;this.scan=0
-  this.units=names.map((name,i)=>({name:options.seats?.[i]?.name||name,id:i,team:i>>2,human:!i||!!options.seats?.[i],hero:options.seats?.[i]?.hero??(i?(i+1)%3:this.opt.hero||0),kills:0,deaths:0,streak:0,assists:0,x:0,y:0,z:0}))
+  this.units=names.map((name,i)=>({name:options.seats?.[i]?.name||names[options.ids?.[i]??i],id:i,team:i>>2,human:!i||!!options.seats?.[i],hero:options.seats?.[i]?.hero??(i?((options.ids?.[i]??i)+1)%3:this.opt.hero||0),kills:0,deaths:0,streak:0,assists:0,x:0,y:0,z:0}))
   this.me=this.units[0]
   for(const unit of this.units)this.spawn(unit,true)
   this.items=[]
@@ -446,7 +446,7 @@ export class Match {
   this.time+=dt;this.clock=Math.max(0,300-this.time);this.scan=Math.max(0,this.scan-dt)
   if(this.clock<=0){this.end();return}
   for(let p of this.units){
-   p.protection=Math.max(0,p.protection-dt);p.marked-=dt;p.hurt-=dt;p.flash-=dt
+   p.protection=Math.max(0,p.protection-dt);p.marked=Math.max(0,p.marked-dt);p.hurt=Math.max(0,p.hurt-dt);p.flash=Math.max(0,p.flash-dt)
    p.gunKick*=Math.exp(-dt*21);p.recoil*=Math.exp(-dt*10);p.bloom=Math.max(0,p.bloom-dt*2)
    p.delay=Math.max(-.014,p.delay-dt);p.swap=Math.max(0,p.swap-dt)
    if(this.time-p.lastHit>5)p.hp=Math.min(100,p.hp+dt*11)

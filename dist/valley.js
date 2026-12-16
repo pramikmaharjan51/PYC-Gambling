@@ -1,5 +1,5 @@
 import * as T from './lib/three.module.min.js'
-import {Batch,paint,grain} from './model.js'
+import {Batch,grain} from './model.js'
 import {walls,W,D,free} from './match.js'
 
 export function buildValley(scene,maps,random){
