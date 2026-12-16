@@ -118,11 +118,12 @@ function openPanel(id,detail=''){
   html+='<h3>Outfit</h3>'+group('style',['Original','Woodland','Glacier'])
  }else if(id==='loadout'){
   html='<h3>Primary weapon</h3>'+group('primary',arms.slice(0,4).map((w,i)=>silhouette(i)+w.name+'<small>'+w.type+'<br>'+w.size+' rounds</small>'),[0,1,2,3],'arms')
+  html+='<h3>Sidearm</h3>'+group('secondary',arms.slice(4,6).map((w,i)=>silhouette(i+4)+w.name+'<small>'+w.type+'<br>'+w.size+' rounds</small>'),[4,5],'arms')
   html+='<h3>Finish</h3>'+group('finish',['Factory','Bronze','Jade'])
   html+='<h3>Equipment</h3>'+group('kit',gear.map(g=>'<span class="opt-icon">'+icon(g.icon)+'</span>'+g.name+'<small>'+g.desc+'</small>'))
   html+='<h3>Solo upgrade</h3>'+group('mod',['Standard',...['Reserve<small>2 extra magazines</small>','Focus<small>Less spread</small>','Utility<small>One extra charge</small>'].filter((v,i)=>progress.complete[i])])
   if(!progress.complete[2])html+='<p class="fine">Complete story chapters to unlock Reserve, Focus and Utility.</p>'
-  html+='<p>You also carry the Lynx sidearm. Pickups replace your primary weapon or equipment until you respawn.</p>'
+  html+='<p>Your selected sidearm stays in slot 2. Pickups replace your primary weapon or equipment until you respawn.</p>'
  }else if(id==='match'){
   html='<h3>Team Deathmatch</h3>'+group('mode',rules.slice(0,2).map(o=>o.short))
   html+='<h3>Arcade</h3>'+group('mode',rules.slice(2).map(o=>o.name),[2,3])
