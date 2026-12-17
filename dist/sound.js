@@ -1,6 +1,6 @@
 import {arms,clamp} from './match.js'
 export class AudioBus{
- constructor(opt){this.opt=opt;this.beat=0;this.next=0;this.wildlife=0;this.bars=0;this.nextCall=0;this.sfx={};this.sfxReady={};this.sfxUrls={gunshot:'https://sfxmint.com/dl/impact-gunshot-08.mp3',shotgun:'https://sfxmint.com/dl/shotgun-01.mp3',sniper:'https://sfxmint.com/dl/sniper-shot-01.mp3',burst:'https://sfxmint.com/dl/automatic-gunfire-01.mp3',cock:'https://sfxmint.com/dl/gun-cocking-01.mp3',reload:'https://sfxmint.com/dl/mechanical-reload-08.mp3',empty:'https://sfxmint.com/dl/gun-dry-fire-01.mp3',bulletHit:'https://sfxmint.com/dl/bullet-impact-01.mp3',ricochet:'https://sfxmint.com/dl/bullet-ricochet-01.mp3',hitmarker:'https://sfxmint.com/dl/hitmarker-01.mp3',grenadePin:'https://sfxmint.com/dl/grenade-pin-01.mp3',explosion:'https://sfxmint.com/dl/impact-explosion-02.mp3',equip:'https://sfxmint.com/dl/mechanical-equip-02.mp3',footsteps:'https://sfxmint.com/dl/footsteps-concrete-20.mp3',radio:'https://sfxmint.com/dl/walkie-talkie-01.mp3'}}
+ constructor(opt){this.opt=opt;this.beat=0;this.next=0;this.wildlife=0;this.bars=0;this.nextCall=0;this.sfx={};this.sfxReady={};this.sfxBuffers={};this.sfxUrls={automatic:'/assets/audio/automatic.mp3',sniper:'/assets/audio/sniper.mp3',pistol:'/assets/audio/pistol.mp3',reload:'/assets/audio/reload.mp3',gunshot:'https://sfxmint.com/dl/impact-gunshot-08.mp3',shotgun:'https://sfxmint.com/dl/shotgun-01.mp3',sniper:'https://sfxmint.com/dl/sniper-shot-01.mp3',burst:'https://sfxmint.com/dl/automatic-gunfire-01.mp3',cock:'https://sfxmint.com/dl/gun-cocking-01.mp3',reload:'https://sfxmint.com/dl/mechanical-reload-08.mp3',empty:'https://sfxmint.com/dl/gun-dry-fire-01.mp3',bulletHit:'https://sfxmint.com/dl/bullet-impact-01.mp3',ricochet:'https://sfxmint.com/dl/bullet-ricochet-01.mp3',hitmarker:'https://sfxmint.com/dl/hitmarker-01.mp3',grenadePin:'https://sfxmint.com/dl/grenade-pin-01.mp3',explosion:'https://sfxmint.com/dl/impact-explosion-02.mp3',equip:'https://sfxmint.com/dl/mechanical-equip-02.mp3',footsteps:'https://sfxmint.com/dl/footsteps-concrete-20.mp3',radio:'https://sfxmint.com/dl/walkie-talkie-01.mp3'}}
  init(){
   if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});return}
   try{
@@ -25,6 +25,13 @@ export class AudioBus{
  loadSfx(){
   if(typeof Audio==='undefined')return
   for(const [name,url] of Object.entries(this.sfxUrls)){
+   if(url.startsWith('/assets/audio/')){
+    fetch(url).then(r=>{if(!r.ok)throw Error('Audio asset '+r.status);return r.arrayBuffer()})
+     .then(data=>this.ctx.decodeAudioData(data))
+     .then(buffer=>{this.sfxBuffers[name]=buffer;this.sfxReady[name]=true})
+     .catch(()=>{this.sfxReady[name]=false})
+    continue
+   }
    const audio=new Audio();audio.preload='auto';audio.src=url
    audio.addEventListener('canplaythrough',()=>this.sfxReady[name]=true,{once:true})
    audio.addEventListener('error',()=>{this.sfxReady[name]=false},{once:true})
@@ -32,9 +39,19 @@ export class AudioBus{
   }
  }
  playSfx(name,gain=1){
-  const source=this.sfx[name]
-  if(!source||!this.sfxReady[name]||this.opt.muted)return false
-  try{const clip=source.cloneNode();clip.volume=clamp(this.opt.volume/100*gain,0,1);clip.play().catch(()=>{});return true}catch{return false}
+  if(this.opt.muted)return false
+  const buffer=this.sfxBuffers[name]
+  if(buffer&&this.ctx&&this.master){
+   try{
+    const source=this.ctx.createBufferSource(),level=this.ctx.createGain()
+    source.buffer=buffer;level.gain.value=clamp(gain,0,1)
+    source.connect(level).connect(this.master);source.start()
+    return true
+   }catch{return false}
+  }
+  const clipSource=this.sfx[name]
+  if(!clipSource||!this.sfxReady[name])return false
+  try{const clip=clipSource.cloneNode();clip.volume=clamp(this.opt.volume/100*gain,0,1);clip.play().catch(()=>{});return true}catch{return false}
  }
  volume(){
   if(this.ctx&&this.master)this.master.gain.setTargetAtTime(this.opt.muted?0:this.opt.volume/100,this.ctx.currentTime,.026)
@@ -116,7 +133,7 @@ export class AudioBus{
      const dist=Math.hypot(d.x-p.x,d.z-p.z)
      if(type==='step'&&dist>10)return
      const pan=dist?((d.x-p.x)*Math.cos(p.yaw)+(d.z-p.z)*Math.sin(p.yaw))/dist:0
-     const gain=dist?.4/(1+dist*.14):.93
+     const gain=d.id===0?.96:.16/(1+dist*.12)
      if(type==='step'){
       const river=this.opt.map===3&&Math.abs(d.x+32)<5&&Math.min(Math.abs(d.z),Math.abs(Math.abs(d.z)-41))>3
       const surface=river?3150:d.y>1?1700:[1120,660,1590,850][this.opt.map]
@@ -126,7 +143,7 @@ export class AudioBus{
       play('sine',102,43,.12,.18*gain,pan)
       play('noise',4200,2200,.122,.086*gain,pan,.04)
      }else{
-      const weapon=d.arms[d.slot].id,cue=weapon<=1?'burst':weapon===2?'sniper':weapon===3?'shotgun':'gunshot'
+      const weapon=d.arms[d.slot].id,cue=weapon<=1?'automatic':weapon===2?'sniper':weapon===3?'shotgun':'pistol'
       if(this.playSfx(cue,gain))return
       const a=arms[weapon].voice*(.925+Math.random()*.115)
       play('noise',dist?2200:7500,290,.31/a,.92*gain,pan)
