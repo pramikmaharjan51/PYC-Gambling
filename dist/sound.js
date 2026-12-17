@@ -149,8 +149,8 @@ export class AudioBus{
      const local=d===p||d.id===p.id
      const gain=local?(type==='step'?.96:1):.16/(1+dist*.12)
      if(type==='step'){
-      const river=this.opt.map===3&&Math.abs(d.x+32)<5&&Math.min(Math.abs(d.z),Math.abs(Math.abs(d.z)-41))>3
-      const surface=river?3150:d.y>1?1700:[1120,660,1590,850][this.opt.map]
+      const river=this.opt.map>=3&&Math.abs(d.x+32)<5&&Math.min(Math.abs(d.z),Math.abs(Math.abs(d.z)-41))>3
+      const surface=river?3150:d.y>1?1700:([1120,660,1590,850,1280,930][this.opt.map]??850)
       play('noise',surface+Math.random()*300,190,river?.34:.19,.42*gain,pan)
       if(river)play('noise',5200,2350,.25,.26*gain,pan,.073)
       if(this.opt.map===2||d.y>1)play('triangle',232,95,.09,.099*gain,pan,.037)
