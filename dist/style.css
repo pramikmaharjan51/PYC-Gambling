@@ -192,3 +192,7 @@ tr.player{color:var(--gold);background:#ffb53419}
 @media(max-width:620px){.chapter{grid-template-columns:30px 1fr auto;gap:7px;padding:10px 7px;font-size:18px}.chapter em,.chapter b{font-size:11px}.opts:has([data-key=map]){display:grid;grid-template-columns:1fr 1fr}}
 @media(max-height:590px){#showMap{height:34px;top:9px;right:55px}}
 
+#touch [data-touch=dash],#touch [data-touch=gesture]{padding:0;font:600 clamp(11px,1.65vh,15px) Barlow;text-transform:uppercase;border-color:#fbb843b0}
+#touch [data-touch=dash]{right:calc(var(--size)*2.5 + 2%);bottom:56%}
+#touch [data-touch=gesture]{left:5%;bottom:55%}
+@media(max-width:780px){nav{gap:1.65vw}nav button{font-size:2.85vw}#crest{display:none}}

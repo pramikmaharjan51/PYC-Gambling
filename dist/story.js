@@ -32,20 +32,40 @@ export const chapters=[
    goal(-48,52,'Find the first field book','Survey log   /   Look in the southwest cabin.'),
    goal(-17,-52,'Recover the flood charts','Survey log   /   There’s a dry shelf north of the bridge.'),
    goal(58,-53,'Read the last journal','Survey log   /   Try the northeast cabin. The road ends there.')
+  ]},
+ {title:'The Empty Car',map:4,reward:'Night shift badge',
+  brief:'At 02:13 a cable car rolls into a station that lost power six years ago. Inside you find a wet schoolbag and a radio playing three drumbeats. Your sister Tara used that signal when you got separated as kids. She disappeared on the night the dam broke.',
+  ending:'The drum is a pump knocking in a flooded shaft. Then a fourth beat answers yours. Tara is alive. The emergency gate opens in ten minutes, and eighteen people are still below it.',
+  goals:[
+   goal(-48,46,'Search the station office','Rook   /   The bag is dry inside. Someone sealed a map in the lining.',2),
+   goal(-11,25,'Restart the cable drive','Tara   /   Three knocks if you hear me. Please.',4),
+   goal(46,18,'Steal the shift register','Rook   /   Eighteen names. All declared dead six years ago.',2),
+   goal(11,-19,'Hold the north motor','Tara   /   We kept the pumps alive. They kept us off the books.',6),
+   goal(50,-48,'Trace the return signal','Rook   /   North Basin. Listen. That knocking is getting faster.',3)
+  ]},
+ {title:'The Fourth Beat',map:5,reward:'Basin rescue badge',
+  brief:'The gate crew are erasing the last trace of the illegal night shift. You have one battery. Power the freight lift to get the crew clear quickly, or take the long way to recover the payroll archive and expose the cover-up. Either way, reach the siren before the flood.',
+  ending:'The lift opens on the ridge. Eighteen helmets roll out. Then eighteen people, laughing so hard they can barely stand. Tara taps three times on your chest. For the first time in six years, you tap back.',
+  goals:[
+   goal(23,83,'Collect the battery','Tara   /   The water is at my knees. Keep talking.',2),
+   goal(52,29,'Power the freight lift','Rook   /   Hold the switch. The lift needs a full charge.',5),
+   goal(16,-18,'Open the escape shaft','Tara   /   I hear the chains moving. Everyone in!',3),
+   goal(-14,-58,'Defend the relay','Rook   /   The crew cut the remote line. Stay on the relay.',7),
+   goal(-19,-86,'Sound the flood siren','Tara   /   Give me three blasts. I’ll give you the fourth.',3)
   ]}
 ]
 export const storageKey='pyc.signal.v1'
 export function journal(){
  let raw
  try{raw=JSON.parse(localStorage.getItem(storageKey))}catch{}
- return {complete:chapters.map((_,i)=>raw?.complete?.[i]===true),
+ return {archive:raw?.archive===true,complete:chapters.map((_,i)=>raw?.complete?.[i]===true),
   steps:chapters.map((c,i)=>c.goals[raw?.steps?.[i]]&&Number.isInteger(raw.steps[i])?raw.steps[i]:0),
   route:+(raw?.route===1),quiet:raw?.quiet===true,detected:raw?.detected===true}
 }
 export function persist(progress){
  try{localStorage.setItem(storageKey,JSON.stringify(progress));return true}catch{return false}
 }
-export const available=(i,log)=>i===0||i===4||log.complete[i-1]
+export const available=(i,log)=>i===0||i===4||i===5||log.complete[i-1]
 export function options(i,log){
  if(!chapters[i]||!available(i,log))throw Error('Finish the previous chapter first')
  return {mission:i,map:chapters[i].map,limit:Infinity}
@@ -61,6 +81,15 @@ export class Story{
    this.goals[0]=goal(14,24,'Meet the scouts','Rook   /   A scout is waiting east of the main road.')
    this.goals[1]=goal(0,0,'Relay the shortcut','Rook   /   Send their shortcut to the convoy.',3)
    this.goals[2]=goal(17,-27,'Copy the scout log','Mira   /   Use the cabin just north of the crossroads.',2)
+  }
+  if(i===6){
+   if(log.archive){
+    this.goals.splice(1,2,
+     goal(-69,18,'Recover the payroll','Rook   /   Your father signed the last page. He knew.',3),
+     goal(-83,-31,'Transmit the evidence','Tara   /   Read their names on air. Every last one.',5),
+     goal(-50,-56,'Release the hand brake','Rook   /   No battery. Hold the brake while they haul each other up.',6))
+    this.ending+=' At dawn, families arrive with radios still tuned to the list of names. Your father is waiting at the back.'
+   }else this.ending+=' The archive goes under. Tara pulls a folded carbon copy from her boot. “We kept our own records.”'
   }
   if(i===3)this.ending+=log.route?' The scouts hear the first truck before sunrise.':' The clinic receives the medicine with an hour to spare.'
   if(this.explore){for(const p of game.units.slice(1))p.inactive=true}
@@ -126,7 +155,10 @@ export class Story{
   else if(this.distance<2.05&&p.y<1.5&&clear(p,g,.9,.6)){
    this.elapsed+=dt;done=this.elapsed>=g.seconds
   }
-  if(!done)return
+  if(!done){
+   if(this.i>=5)this.elapsed=Math.max(0,this.elapsed-dt*.6*(this.distance>=2.05))
+   return
+  }
   if(++this.step<this.goals.length){this.setup();return}
   this.step=0
   this.won=true

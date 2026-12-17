@@ -103,13 +103,13 @@ export class HUD{
   c.scale(z,z);c.rotate(-p.yaw)
   c.translate(-p.x,-p.z)
   function mapBase(){
-   if(m.opt.map===3){
-    rect(-37,-72,10,144,'#284e65')
-    for(let k of [0,32])rect(k-3,-72,6,144,'#405161')
-    for(let k of [-41,0,41])rect(-72,k-3,144,6,'#405161')
+   if(m.opt.map>=3){
+    rect(-37,-halfX,10,halfX*2,'#284e65')
+    for(let k of [0,32])rect(k-3,-halfX,6,halfX*2,'#405161')
+    for(let k of [-41,0,41])rect(-halfX,k-3,halfX*2,6,'#405161')
    }
-   const pitch=m.opt.map===3?12:5
-   for(let k=-72;k<=72;k+=pitch){line(-72,k,72,k,'#ffffff14',.18);line(k,-72,k,72,'#ffffff14',.18)}
+   const pitch=m.opt.map>=3?12:5
+   for(let k=-halfX;k<=halfX;k+=pitch){line(-halfX,k,halfX,k,'#ffffff14',.18);line(k,-halfX,k,halfX,'#ffffff14',.18)}
   }
   mapBase()
   for(let box of walls){
@@ -144,7 +144,7 @@ export class HUD{
   if(narrow)c.scale(.82,.84)
   if(story){
    const clock=Math.ceil(m.clock)
-   const text=story.explore?'FIELD NOTES':'CHAPTER 0'+(story.i+1)+'   '+pad(Math.floor(clock/60))+':'+pad(clock%60)
+   const text=story.explore?'FIELD NOTES':'CHAPTER 0'+(story.i>=5?story.i-4:story.i+1)+'   '+pad(Math.floor(clock/60))+':'+pad(clock%60)
    rect(-156,0,312,45,ink)
    txt(text+'     '+(story.won?story.goals.length:story.step+1)+'/'+story.goals.length,0,12,14,gold,'center','Mono')
    txt(story.summary,0,32,18,white,'center')
@@ -274,7 +274,7 @@ export class HUD{
   if(t<this.expiry)txt(this.message.toUpperCase(),x,H*.78,18,white,'center')
   else if(p.protection>0)txt('SPAWN PROTECTION',x,H*.78,16,blue,'center')
   if(!mobile&&!narrow&&!small){
-   let msg=hints|| (t<10?'WASD  Move    Shift  Sprint    E  Pick up    1 / 2  Swap    Esc  Pause':'')
+   let msg=hints|| (t<10?'WASD  Move    Shift  Sprint    V  Slide    B  Emote    Esc  Pause':'')
    if(msg)txt(msg,x,W<1240?H-107:H-48,14,white,'center','Mono')
   }
   if(showMap){

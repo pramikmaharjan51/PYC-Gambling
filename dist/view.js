@@ -61,6 +61,25 @@ export async function initView(canvas,opt){
  const spark=new T.PointLight(0xffaf4f,0,.95)
  first.add(fire,spark)
  const shade=new T.MeshBasicMaterial({map:flare,color:0x0a1526,transparent:true,opacity:.93,depthWrite:false})
+ const avatar=soldier(0,mats,opt.hero,true,opt.style)
+ avatar.visible=false;scene.add(avatar)
+ function gesture(body,p,local=false){
+  const {arms,upper,tool}=body.userData
+  tool.visible=!p.emote
+  for(const arm of arms)arm.rotation.z=0
+  if(!p.emote)return
+  const phase=2.4-p.emote,k=Math.min(1,phase*5,p.emote*5),wave=Math.sin(phase*10)
+  for(let j=0;j<2;j++){
+   const arm=arms[j],sign=j?1:-1
+   const lift=p.gesture===3?2.36+wave*.44*sign:j===0?(p.gesture===1?2.85:2.47):.1
+   arm.rotation.x=k*(lift-(local?0:1.13))
+   arm.rotation.z=k*sign*(p.gesture===3?.48:j===0?(p.gesture===1?.27+.32*wave:-.34):.09)
+  }
+  if(p.gesture===3){
+   upper.rotation.y+=.47*k*wave;upper.rotation.z+=.16*k*wave
+   upper.position.y+=.067*k*Math.abs(wave)
+  }
+ }
  const squads=[]
  for(let i=1;i<8;i++){
   const body=soldier(i>3,mats,(i+1)%3)
@@ -185,17 +204,30 @@ export async function initView(canvas,opt){
   const p=m.me,t=m.time,a=p.ads,dt=clamp(t-lastTime,0,.1),w=arms[m.gun.id]
   lastTime=t
   const speed=Math.min(1,Math.hypot(p.vx,p.vz)/5)*(p.ground?1:.1)
-  const bob=speed*opt.motion,step=Math.sin(p.leg),lift=Math.sin(p.leg*2)
+  const bank=Math.sin(Math.PI*p.slide/.72),bob=speed*opt.motion*(1-bank),step=Math.sin(p.leg),lift=Math.sin(p.leg*2)
   const recoil=p.gunKick*(.64+.36*opt.motion)
   const yawD=clamp(Math.sin(p.yaw-lastYaw),-.085,.085)
   lastYaw=p.yaw
   land*=Math.exp(-dt*11);shake*=Math.exp(-dt*10)
   roll=mix(roll,-yawD*.18,(1-Math.exp(-dt*9)))
   camera.position.set(p.x,p.y+p.eye+opt.motion*((.017*(1-a)*lift*bob)-land),p.z)
-  camera.rotation.set(p.pitch+p.recoil+opt.motion*shake*.3,-p.yaw,opt.motion*(roll*.51+shake),'YXZ')
-  camera.fov=2*Math.atan(Math.tan((opt.fov+p.run*5)*Math.PI/360)/mix(1,w.zoom,a))*180/Math.PI
+  camera.rotation.set(p.pitch+p.recoil+opt.motion*shake*.3,-p.yaw,opt.motion*(roll*.51+shake-bank*.055),'YXZ')
+  camera.fov=2*Math.atan(Math.tan((opt.fov+p.run*5+bank*opt.motion*4)*Math.PI/360)/mix(1,w.zoom,a))*180/Math.PI
   const intro=m.story?.intro||0
-  first.visible=!intro
+  avatar.visible=!!p.emote&&!intro
+  first.visible=!intro&&!avatar.visible
+  if(avatar.visible){
+   const stance=pose(avatar,p,0,0,opt)
+   stride(avatar.userData,p,0,stance);gesture(avatar,p,true)
+   let eye
+   for(const offset of [0,1.57,-1.57,3.14]){
+    const a=p.yaw+offset
+    eye={x:p.x+2.32*Math.sin(a),z:p.z-2.32*Math.cos(a),y:p.y}
+    if(clear(p,eye,1.1,1.3,.13))break
+   }
+   camera.position.set(eye.x,p.y+1.3,eye.z)
+   camera.lookAt(p.x,p.y+.96,p.z);camera.fov=59
+  }
   if(intro){
    const q=m.story.target
    const k=intro/2.7
@@ -247,6 +279,7 @@ export async function initView(canvas,opt){
     for(let j=0;j<2;j++){
       loadArms[j].rotation.x=.018*breathe+u.gunKick*.051-reload*(j?.2:.43)+1.03*stance.flat
     }
+    gesture(body,u)
     sh.position.set(u.x,u.ground?u.y+.063:.063,u.z);light.position.set(.143,1.44,-.855);light.visible=u.flash>0
   }
   for(const [item,model] of pickups)if(!m.items.includes(item)){scene.remove(model);pickups.delete(item)}
@@ -278,9 +311,9 @@ export async function initView(canvas,opt){
   const swap=Math.sin(Math.PI*p.swap/.32),reload=p.reload?Math.sin(Math.PI*p.reload/w.reload):0
   const blend=1-a,sway=blend*bob
   const vault=p.vault?Math.sin(p.vault.t*Math.PI):0
-  const sprintRoll=p.slide*.38+vault*.32
+  const sprintRoll=bank*.24+vault*.32
   const x=blend*(.194+step*.012*bob+roll*.9*opt.motion)+reload*.036
-  const y=mix(-.199, -gun.userData.aimY,a)+lift*.008*sway+Math.sin(t*1.83)*.003*blend-.1*reload-.25*swap-.19*vault-recoil*.004-land*.46*opt.motion
+  const y=mix(-.199, -gun.userData.aimY,a)+lift*.008*sway+Math.sin(t*1.83)*.003*blend-.1*reload-.25*swap-.045*bank-.19*vault-recoil*.004-land*.46*opt.motion
   const z=-.485+recoil*.063-p.run*.05+blend*step*.012*bob
   gun.position.set(x,y,z)
   gun.rotation.set(.022*blend+recoil*.052-reload*.37-p.run*.24-swap*.52,.143*blend+p.run*.31+swap*.25-reload*.27,-.055*blend+.79*reload+p.run*.19+roll+step*sway*.022+sprintRoll)

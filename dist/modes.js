@@ -13,7 +13,7 @@ export function ruleText(o){
  return 'First to '+o.limit
 }
 export function hill(m){
- const large=m.opt.map===3
+ const large=m.opt.map>=3
  const spots=large?[[0,0],[-32,0],[0,41],[32,0],[0,-41]]:[[-7,3],[14,-7],[-14,7],[7,-3],[-7,-8]]
  const [x,z]=spots[Math.floor(m.time/35)%spots.length]
  return {x,z,y:0,slot:Math.floor(m.time/35),r:large?6:3.4}

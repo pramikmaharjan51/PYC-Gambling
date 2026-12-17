@@ -1,7 +1,7 @@
 // Authority lives on the host. Only input crosses the guest-to-host boundary.
 import {modeConfig,hill} from './modes.js'
 import {input,angle,clamp,arms} from './match.js'
-const keys='x y z vx vy vz yaw pitch eye hp armor protection marked gunKick recoil ads run bloom leg flash hurt slot kit uses swap reload kills deaths assists streak scanner slide'.split(' ')
+const keys='x y z vx vy vz yaw pitch eye hp armor protection marked gunKick recoil ads run bloom leg flash hurt slot kit uses swap reload kills deaths assists streak scanner slide gesture emote'.split(' ')
 const round=v=>Math.round(v*1000)/1000
 export function badge(name){
  return String(name||'').replace(/[^A-Za-z0-9 _-]/g,'').trim().slice(0,12)||'Player'
@@ -15,7 +15,7 @@ export function seatOrder(id){
  return [id,...ids.filter(j=>j!==id&&(j>>2)===(id>>2)),...ids.filter(j=>(j>>2)!==(id>>2))]
 }
 export function guestOptions(data,id){
- if(!data?.seats||![0,1,2,3].includes(data.map)||![15,30,50].includes(data.limit)||![0,1,2].includes(data.difficulty))throw Error('Incompatible match')
+ if(!data?.seats||![0,1,2,3,4,5].includes(data.map)||![15,30,50].includes(data.limit)||![0,1,2].includes(data.difficulty))throw Error('Incompatible match')
  const order=seatOrder(id)
  return {...modeConfig(data),map:data.map,difficulty:data.difficulty,limit:data.limit,seats:order.map(j=>data.seats[j]?member(data.seats[j]):null),ids:order}
 }
@@ -25,6 +25,8 @@ export function commands(m,p,packet){
  const u=p.input
  u.x=num(packet.x,-1,1);u.z=num(packet.z,-1,1)
  for(const k of ['shoot','aim','run','duck','prone'])u[k]=packet[k]===true
+ u.dash||=packet.dash===true
+ if([1,2,3].includes(packet.gesture))u.gesture=packet.gesture
  u.jump||=packet.jump===true
  p.yaw=angle(num(packet.yaw,-100,100))
  p.pitch=num(packet.pitch,-1.36,1.36)
@@ -103,9 +105,9 @@ export class Replica{
   if(this.first||this.m.done)return
   const m=this.m,p=m.me,lerp=1-Math.exp(-dt*25)
   p.yaw=angle(p.yaw+u.look*2.15*dt);p.pitch=clamp(p.pitch+u.up*dt*1.65,-1.36,1.36)
-  if(now-this.lastSend>30||this.queue.length||u.jump){
-   send({t:'input',x:u.x,z:u.z,shoot:u.shoot,aim:u.aim,run:u.run,duck:u.duck,prone:!!u.prone,jump:u.jump,yaw:p.yaw,pitch:p.pitch,life:p.deaths,keys:this.queue.splice(0,6)})
-   this.lastSend=now;u.jump=false
+  if(now-this.lastSend>30||this.queue.length||u.jump||u.dash||u.gesture){
+   send({t:'input',x:u.x,z:u.z,shoot:u.shoot,aim:u.aim,run:u.run,duck:u.duck,prone:!!u.prone,dash:u.dash,gesture:u.gesture,jump:u.jump,yaw:p.yaw,pitch:p.pitch,life:p.deaths,keys:this.queue.splice(0,6)})
+   this.lastSend=now;u.jump=u.dash=false;u.gesture=0
   }
   for(const player of m.units){
    const target=this.goals[player.id]

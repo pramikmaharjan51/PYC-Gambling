@@ -22,7 +22,9 @@ export const arenas=[
  {name:'Frostline',region:'Himalayas, Nepal',sky:'sky'},
  {name:'Pine Ridge',region:'Shivapuri, Nepal',sky:'forest'},
  {name:'Old Quarter',region:'Kathmandu, Nepal',sky:'city'},
- {name:'River Valley',region:'Langtang, Nepal',sky:'city'}
+ {name:'River Valley',region:'Langtang, Nepal',sky:'city'},
+ {name:'Cable Junction',region:'Kulekhani, Nepal',sky:'forest'},
+ {name:'North Basin',region:'Manang, Nepal',sky:'sky'}
 ]
 export let W=24,D=22
 export const walls=[]
@@ -33,14 +35,14 @@ export function selectArena(index=0){
  if(index===current)return
  current=index
  walls.length=0
- const forest=index===1,city=index===2,large=index===3
- W=large?72:24;D=large?72:22
+ const forest=index===1,city=index===2,large=index>=3
+ W=index===5?108:large?72:24;D=index===5?108:large?72:22
  if(large){
   for(let i of [-1,1]){
    wall(0,i*(D+.3),W*2,.6,1.75,'rim')
    wall(i*(W+.3),0,.6,D*2,1.75,'rim')
   }
-  const houses=[[-50,-51],[-52,-25],[-59,15],[-48,52],[-17,-52],[-16,-17],[-17,31],[14,-56],[14,24],[17,-27],[45,17],[53,53],[48,-22],[58,-53]]
+  const houses=index===4?[[-48,46],[18,32],[46,18],[-17,16],[-52,-16],[14,-21],[50,-48],[-15,-49]]:index===5?[[-85,87],[-51,65],[23,83],[81,65],[52,29],[-69,18],[-18,26],[16,-18],[-83,-31],[-50,-56],[61,-62],[-19,-86],[23,-79],[85,-88]]:[[-50,-51],[-52,-25],[-59,15],[-48,52],[-17,-52],[-16,-17],[-17,31],[14,-56],[14,24],[17,-27],[45,17],[53,53],[48,-22],[58,-53]]
   houses.forEach(([x,z],i)=>{
    wall(x,z-4.4,10.2,.43,3.72,'hut',i)
    for(let k of [-1,1]){
@@ -57,10 +59,21 @@ export function selectArena(index=0){
     if(free(x*d,z*d,2.6))wall(x*d,z*d,3.7,2.4,1.63,'crate',1)
    }
   }
-  let seed=485
+  if(index>=4){
+   for(const s of [-1,1]){
+    for(const [x,z] of (index===4?[[11,22],[23,12],[41,29],[59,53]]:[[14,61],[44,48],[73,70],[94,14],[68,4],[27,91]])){
+     if(free(x*s,z*s,3))wall(x*s,z*s,4,4,6,'ladder')
+    }
+    for(let z=-D+10;z<D-5;z+=16){
+     const x=s*(index===4?7:38)
+     if(free(x,z,3)&&Math.abs(z)>4)wall(x,z,3,2,1.13,'crate',1)
+    }
+   }
+  }
+  let seed=485+index*Number(index>3)
   const next=()=>{seed=(seed*16807)%2147483647;return seed/2147483647}
-  for(let i=0;i<420;i++){
-   const x=Math.round(next()*134-67),z=Math.round(next()*134-67)
+  for(let i=0;i<(index===5?780:index===4?235:420);i++){
+   const x=Math.round((next()*2-1)*(W-5)),z=Math.round((next()*2-1)*(W-5))
    if(Math.abs(x)<7||Math.abs(z)<5||Math.abs(Math.abs(z)-41)<6||Math.abs(Math.abs(x)-32)<7||Math.hypot(x,z)<24||!free(x,z,3)||houses.some(a=>Math.abs(x-a[0])<7&&Math.abs(z-a[1])<7))continue
    wall(x,z,.63,.63,next()*8+6,'tree')
   }
@@ -138,7 +151,7 @@ function cell(p){
  return k
 }
 function route(p,dest){
- const from=cell(p),to=cell(dest),prev=new Int16Array(count).fill(-1)
+ const from=cell(p),to=cell(dest),prev=new Int32Array(count).fill(-1)
  const queue=[from]; prev[from]=from
  for(let k=0;k<queue.length && prev[to]===-1;k++){
    for(const n of edges[queue[k]])if(prev[n]===-1){queue.push(n);prev[n]=queue[k]}
@@ -169,7 +182,7 @@ const initial=[[1,19.5],[-6,16.3],[8.6,17],[1.7,13.2]]
 const fallback=[[.7,19.8],[-6,18],[8.8,19.4],[17.6,19.6],[-18.1,13.5],[-21.6,10.7],[21.9,11.1],[10.4,9.3],[2.4,16.9],[-11.7,11.6]]
 const names=['You','Alpine','Rook','Ghost','Viper','Onyx','Echo','Blaze']
 const spawnGear=[[1.2,14.6,1,0],[9,11.6,0,2],[-10.8,10.6,0,1],[19.7,6,1,1],[4.6,8,0,3],[-15,0,1,2],[0,4.35,0,0]]
-export function input(){return {x:0,z:0,shoot:false,aim:false,run:false,duck:false,prone:false,jump:false,look:0,up:0}}
+export function input(){return {x:0,z:0,shoot:false,aim:false,run:false,duck:false,prone:false,dash:false,gesture:0,jump:false,look:0,up:0}}
 export class Match {
  constructor(options={},event=()=>{}){
   this.opt={map:0,difficulty:1,limit:30,primary:0,secondary:4,kit:0,...options}
@@ -185,7 +198,7 @@ export class Match {
   for(const unit of this.units)this.spawn(unit,true)
   this.items=[]
   for(let s of [-1,1]) for(const [x,z,kind,id] of spawnGear)this.items.push({x:s*x,y:0,z:s*z,kind,id:kind&&s<0?(id+1)%3:id,wait:0})
-  if(this.opt.map===3){
+  if(this.opt.map>=3){
    for(let [i,b] of walls.filter(q=>q.kind==='hut'&&q.w>=9).entries())this.items.push({x:b.x,y:0,z:b.z+4.4,kind:i%2,id:i%3,wait:0})
   }
   this.near=null
@@ -193,13 +206,13 @@ export class Match {
  spawn(p,first=false){
   const num=p.id%4,t=p.team?-1:1
   let x=initial[num][0]*t,z=initial[num][1]*t
-  if(this.opt.map===3){
+  if(this.opt.map>=3){
     x=[0,-4,6,10][num]*t;z=[57,53,53,48][num]*t
     if(!free(x,z,.34)){x=0;z=(55-num*2)*t}
   }
   if(!first){
     let best=-Infinity
-    for(let f of (this.opt.map===3?[[0,58],[0,25],[-31,38],[29,31],[12,47],[-48,41],[38,41],[0,40]]:fallback)){
+    for(let f of (this.opt.map>=3?[[0,58],[0,25],[-31,38],[29,31],[12,47],[-48,41],[38,41],[0,40]]:fallback)){
       const q={x:f[0]*t,z:f[1]*t,y:0}
       if(!free(q.x,q.z))continue
       let cost=random(0,6)
@@ -218,7 +231,7 @@ export class Match {
     run:0,step:0,speed:0,ground:true,leg:0,flash:0,hurt:0,lastHit:-20,marked:0,assistTime:-50,
     slot:0,arms:[weapon(this.opt.seats?.[p.id]?.primary??(p.id?[0,1,0,3][num]:this.opt.primary)),weapon(this.opt.seats?.[p.id]?.secondary??this.opt.secondary??4)],kit:this.opt.seats?.[p.id]?.kit??this.opt.kit,uses:1,
     alert:null,target:null,think:0,way:[],pathT:0,roam:0,burst:0,reaction:0,turn:random(.45,1.3),strafe:Math.random()<.5?-1:1})
-  p.input=input();p.scanner=0;p.vault=null;p.slide=0;p.cd=0;p.lastDuck=false;p.assisters={}
+  p.input=input();p.scanner=0;p.vault=null;p.emote=p.gesture=0;p.slide=0;p.cd=0;p.lastDuck=false;p.assisters={}
   p.maxHP=100
   if(this.opt.mode===2)p.arms[0]=weapon(p.kills%4)
   if(!p.id){
@@ -301,7 +314,7 @@ export class Match {
   const item=p.arms[p.slot],w=arms[item.id]
   if(!item.ammo&&p.delay<=0&&p.human&&!p.reload){this.tell(p,'empty',w.voice);p.delay=.19}
   if(p.vault||p.reload>0||p.delay>0||p.swap>0||!item.ammo||this.done)return
-  item.ammo--;p.protection=0;p.marked=1.5
+  p.emote=0;item.ammo--;p.protection=0;p.marked=1.5
   p.delay=w.delay+Math.max(-.014,p.delay);p.flash=.065;p.gunKick=1
   const level=p.team?this.opt.difficulty:1
   const burst=w.pellets||1,stability=(1-p.ads*.81)*(this.opt.mod===2&&!p.id?.73:1)
@@ -398,6 +411,7 @@ export class Match {
      }
      if(this.time<2.8){p.dest={x:[0,-13,13,1.5][p.id%4]*(p.team?-1:1),y:0,z:(p.team?-1:1)*4};p.roam=3.6}
     }
+    if(this.story?.i>=5&&p.dest!==this.story.target&&!(p.alert?.ttl>this.time)){p.dest=this.story.target;p.pathT=0}
     if(this.zone&&dist(p,this.zone)>this.zone.r*.77&&p.dest!==this.zone){
      p.dest=this.zone;p.pathT=0
     }
@@ -417,7 +431,7 @@ export class Match {
    this.walk(p,dx,dz,walking,dt)
  }
  walk(p,dx,dz,speed,dt){
-   const f=1-Math.exp(-dt*(p.ground?15:3)),l=Math.max(1,Math.hypot(dx,dz))
+   const f=1-Math.exp(-dt*(p.slide?32:p.ground?(dx||dz?11:17):3)),l=Math.max(1,Math.hypot(dx,dz))
    p.vx=mix(p.vx,speed*dx/l,f);p.vz=mix(p.vz,speed*dz/l,f)
    const x0=p.x,z0=p.z
    slide(p,p.vx*dt,p.vz*dt)
@@ -432,6 +446,7 @@ export class Match {
    }else p.ground=false
    const moved=Math.hypot(p.x-x0,p.z-z0)
    p.speed=mix(p.speed,moved/Math.max(.0001,dt),1-Math.exp(-dt*19))
+   if(p.slide){p.step=0;return}
    p.step+=moved;p.leg+=moved*3.4
    if(p.step>1.46&&p.ground){this.notify('step',p);p.step=0}
  }
@@ -441,10 +456,19 @@ export class Match {
    const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
    const running=u.run&&u.z>0&&!u.shoot&&!u.aim&&!u.duck&&!u.prone
    p.cd=Math.max(0,p.cd-dt)
-   if(u.duck&&!p.lastDuck&&p.ground&&p.run>.65&&!p.cd){p.slide=.55;p.cd=1.05;p.slideX=s;p.slideZ=-c}
+   if((u.dash||u.duck&&!p.lastDuck&&p.run>.65)&&p.ground&&!p.vault&&!p.cd){
+    const len=Math.hypot(u.x,u.z),x=len>.15?u.x/len:0,z=len>.15?u.z/len:1
+    if(!p.id)this.notify("skid")
+    p.slide=.72;p.cd=1.55;p.slideX=x*c+z*s;p.slideZ=x*s-z*c
+    u.prone=false
+   }
+   u.dash=false
+   if(u.gesture&&p.ground&&!p.emote){p.gesture=u.gesture;p.emote=2.4}
+   u.gesture=0
+   p.emote=u.shoot||u.aim||u.jump||u.duck||u.prone||p.reload||p.vault||p.slide||Math.hypot(u.x,u.z)>.15||p.hurt>.1?0:Math.max(0,p.emote-dt)
    p.lastDuck=u.duck
    p.slide=Math.max(0,p.slide-dt)
-   p.run=mix(p.run,running?1:0,1-Math.exp(-dt*10))
+   p.run=mix(p.run,running&&!p.slide?1:0,1-Math.exp(-dt*10))
    p.eye=mix(p.eye,p.slide?.79:u.prone?.54:u.duck?1.03:1.6,1-Math.exp(-dt*15))
    p.ads=mix(p.ads,u.aim&&!p.reload&&!p.swap&&!p.vault?1:0,1-Math.exp(-dt*19))
    if(u.jump&&p.ground&&!p.vault){
@@ -472,7 +496,7 @@ export class Match {
     if(t===1){p.vault=null;p.y=v.toY;p.ground=true;this.tell(p,'land')}
     return
    }
-   if(p.slide)this.walk(p,p.slideX,p.slideZ,3+p.slide*12,dt)
+   if(p.slide)this.walk(p,p.slideX,p.slideZ,2.4+8.8*(p.slide/.72)**1.5,dt)
    else this.walk(p,u.x*c+u.z*s,u.x*s-u.z*c,(u.prone?1.15:u.duck?2.3:running?7.35:4.9)*(1-.38*p.ads),dt)
    if(u.shoot)this.shoot(p)
  }

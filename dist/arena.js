@@ -83,7 +83,7 @@ function placard(text,bg,ink,sub){
  })})
 }
 export function buildArena(scene,skyTex,settings,sheets){
- const large=settings.map===3,forest=settings.map===1,city=settings.map===2||large,winter=!forest&&!city
+ const large=settings.map>=3,forest=settings.map===1,city=settings.map===2||large,winter=!forest&&!city
  seed=639
  scene.background=new T.Color(0x8eb1d3)
  scene.fog=new T.FogExp2(forest?0x9baeb6:city?0xffe7c1:0xbcd4e7,forest?.025:.013)
@@ -104,10 +104,14 @@ export function buildArena(scene,skyTex,settings,sheets){
  sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00023;sun.shadow.normalBias=.028
  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;scene.add(sun)
  if(large){
-  scene.fog.density=.0082
-  Object.assign(sun.shadow.camera,{left:-100,right:100,bottom:-100,top:100,far:260})
+  scene.fog.density=settings.map===4?.012:.0082
+  if(settings.map>3){
+   scene.fog.color.setHex(settings.map===4?0x9fbab9:0xc7d9ea)
+   hemi.color.setHex(0xddeeff);hemi.groundColor.setHex(0x867865)
+  }
+  Object.assign(sun.shadow.camera,{left:-148,right:148,bottom:-148,top:148,far:365})
   sun.shadow.camera.updateProjectionMatrix()
-  const {damage,reset,animate}=buildValley(scene,sheets,rnd)
+  const {damage,reset,animate}=buildValley(scene,sheets,rnd,settings.map)
   let time=0
   return {sky,sun,damage,reset,update(dt,cam){sky.position.copy(cam.position);time+=dt;animate(time)}}
  }

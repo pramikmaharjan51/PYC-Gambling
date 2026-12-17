@@ -2,17 +2,18 @@ import * as T from './lib/three.module.min.js'
 import {Batch,grain,paint} from './model.js'
 import {walls,W,D,free} from './match.js'
 
-export function buildValley(scene,maps,random){
+export function buildValley(scene,maps,random,index){
  const windows=[],asphalt=new Batch(),grass=new Batch()
  let glass
  const dry=new Batch(),town=new Batch(),leaves=new Batch(),timber=new Batch(),panes=new Batch()
  const square=new T.PlaneGeometry(1,1).toNonIndexed()
  const base=maps.ground
  base.repeat.set(38,38)
- const terrain=new T.Mesh(new T.PlaneGeometry(150,150),new T.MeshStandardMaterial({map:base,roughness:.97}))
+ const terrain=new T.Mesh(new T.PlaneGeometry(W*2+6,D*2+6),new T.MeshStandardMaterial({map:base,roughness:.97}))
+ if(index===5)terrain.material.color.setHex(0xc0cbd4)
  terrain.rotation.x=-Math.PI/2;terrain.receiveShadow=true;scene.add(terrain)
  // A shallow ford crosses the valley highway.
- const water=new T.Mesh(new T.PlaneGeometry(10,146,7,104),new T.MeshPhongMaterial({color:0x39747c,specular:0xfff5d6,shininess:65}))
+ const water=new T.Mesh(new T.PlaneGeometry(10,D*2+2,7,104),new T.MeshPhongMaterial({color:0x39747c,specular:0xfff5d6,shininess:65}))
  water.rotation.x=-Math.PI/2;water.position.set(-32,.011,0);water.receiveShadow=true;scene.add(water)
  const stone=0x7e7970,curb=0xbab39f,road=0x4e5355
  for(const x of [-32,0,32]){
@@ -20,13 +21,13 @@ export function buildValley(scene,maps,random){
  }
  for(const z of [-41,0,41]){
    asphalt.box(0,.015,z,W*2,.024,6,road)
-   for(let x=-70;x<70;x+=5)dry.box(x,.04,z,2.62,.018,.1,0xdbbc72)
+   for(let x=-W+2;x<W-2;x+=5)dry.box(x,.04,z,2.62,.018,.1,0xdbbc72)
    for(let k of [-1,1]){
     dry.box(-32,.07,z+k*2.83,12,.15,.19,curb)
     for(let x=-37;x<=-27;x+=2)dry.box(x,.36,z+k*2.83,.15,.64,.17,stone)
    }
  }
- for(let z=-70;z<70;z+=4)dry.box(0,.038,z,.12,.02,2,0xead388)
+ for(let z=-D+2;z<D-2;z+=4)dry.box(0,.038,z,.12,.02,2,0xead388)
  const scatter=(x,z,scale)=>{
   for(let side=0;side<2;side++){
    const yaw=side*1.4+random()
@@ -38,7 +39,7 @@ export function buildValley(scene,maps,random){
   }
  }
  for(let k=0;k<640;k++){
-   const x=random()*140-70,z=random()*140-70
+   const x=(random()*2-1)*(W-2),z=(random()*2-1)*(W-2)
    if(Math.abs(x)<4.8||Math.abs(x-32)<3.2||Math.abs(x+32)<4.5||Math.abs(z)<3.8||Math.abs(Math.abs(z)-41)<3.6||!free(x,z,1.3))continue
    if(walls.some(b=>b.kind==='hut'&&b.w>9&&Math.abs(b.x-x)<5&&Math.abs(b.z+4.4-z)<5))continue
    scatter(x,z,.23+random()*.44)
@@ -48,6 +49,40 @@ export function buildValley(scene,maps,random){
   if(Math.abs(i)>3.9&&Math.abs(Math.abs(i)-41)>3.9){
    dry.box(-3.7,.025,i,.08,.014,2.2,curb)
    dry.box(3.7,.025,i,.08,.014,2.2,curb)
+  }
+ }
+ // Cable cars mark the two transfer stations. The basin has a radio array.
+ if(index===4){
+  for(const x of [-11,11]){
+   for(const k of [-1,1]){
+    const z=x*2
+    town.box(x+k*1.15,9,z,.28,6,.28,0x323b40)
+    town.box(x,12,z,4,.26,.5,0xb34625)
+    town.box(x+k*1.1,11.85,0,.055,.055,137,0x272e31)
+   }
+   for(const z of [-45,-8,32]){
+    town.box(x,11,z,.12,1.8,.12,0x383b3f)
+    town.box(x,9,z,2.4,2.4,3,0xb74625)
+    town.box(x,9.25,z,2.44,1.12,3.04,0x233a44)
+    town.box(x,10.25,z,2.55,.16,3.1,0xf1d9ae)
+   }
+  }
+ }else if(index===5){
+  for(const s of [-1,1]){
+   const x=14*s,z=61*s
+   for(let i=0;i<9;i++){
+    const y=7+i*2,c=i%2?0xb53b23:0xe5e2d9
+    for(const k of [-1,1])town.box(x+k*.68,y,z,.12,2,.12,c)
+    town.box(x,y,z,.1,2.42,.1,c,[0,0,i%2?.6:-.6])
+    town.box(x,y+1,z,1.52,.11,.14,c)
+   }
+   town.tube(x,25,z,.09,3,0x2b3446)
+   town.tube(x,26.65,z,.19,.31,0xff4813)
+  }
+  for(let i=0;i<34;i++){
+   const a=i*6.283/34,h=28+random()*37
+   dry.add(new T.ConeGeometry(1,1,7).toNonIndexed(),[155*Math.sin(a),h*.46-6,155*Math.cos(a)],[30,h,30],0x75808d)
+   dry.add(new T.ConeGeometry(1,1,7).toNonIndexed(),[155*Math.sin(a),h*.775-5.95,155*Math.cos(a)],[11,h*.37,11],0xe5eef4)
   }
  }
  const colors=[0xc7b393,0xa66545,0xb8b5a1,0x828c87]
@@ -105,7 +140,7 @@ export function buildValley(scene,maps,random){
   }
   if(kind==='rim'){
     dry.box(x,h*.5,z,w,h,d,stone)
-    for(let i=-70;i<=70;i+=8)dry.box(w>d?i:x,1.17,d>w?i:z,.58,2.34,.58,0x4a4c41)
+    for(let i=-W+2;i<=W-2;i+=8)dry.box(w>d?i:x,1.17,d>w?i:z,.58,2.34,.58,0x4a4c41)
     continue
   }
   if(kind==='ladder'){

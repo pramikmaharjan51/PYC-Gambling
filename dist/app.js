@@ -9,13 +9,13 @@ import {AudioBus} from './sound.js'
 const $=id=>document.getElementById(id)
 const home=$('home'),game=$('game'),canvas=$('scene'),panel=$('panel'),pane=$('pane'),foot=$('foot')
 const progress=journal()
-const opts={style:0,finish:0,mode:0,minutes:5,mod:0,route:0,hero:0,map:1,vision:0,primary:2,secondary:4,kit:0,limit:30,difficulty:1,volume:70,muted:false,sensitivity:50,aimSense:72,touchSense:50,fov:72,quality:1,shadows:1,weather:0,day:0,music:24,voice:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:1,fps:false}
+const opts={archive:0,gesture:1,style:0,finish:0,mode:0,minutes:5,mod:0,route:0,hero:0,map:1,vision:0,primary:2,secondary:4,kit:0,limit:30,difficulty:1,volume:70,muted:false,sensitivity:50,aimSense:72,touchSense:50,fov:72,quality:1,shadows:1,weather:0,day:0,music:24,voice:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches?0:1,fps:false}
 try{
  const prefs=JSON.parse(localStorage.getItem('pyc.preferences.1'))
  for(let key in opts)if(typeof prefs?.[key]===typeof opts[key])opts[key]=prefs[key]
 }catch{}
 Object.assign(opts,modeConfig(opts),{route:progress.route})
-for(const [key,max] of Object.entries({hero:2,map:3,vision:1,primary:3,secondary:5,kit:2,style:2,finish:2,mod:3,difficulty:2,quality:3,shadows:2,weather:2,day:2,motion:1}))
+for(const [key,max] of Object.entries({hero:2,map:5,vision:1,primary:3,secondary:5,kit:2,style:2,finish:2,mod:3,difficulty:2,quality:3,shadows:2,weather:2,day:2,motion:1}))
  if(!Number.isInteger(opts[key])||opts[key]<0||opts[key]>max)opts[key]=0
 if(![15,30,50].includes(opts.limit))opts.limit=30
 for(const [key,lo,hi] of [['sensitivity',5,100],['touchSense',5,100],['aimSense',10,150],['music',0,100],['volume',0,100],['fov',58,95]])opts[key]=clamp(opts[key],lo,hi)
@@ -41,7 +41,7 @@ function preferences(){
  $('sound').innerHTML=icon(opts.muted?'muted':'audio')
  $('sound').title=opts.muted?'Enable audio':'Mute audio'
  $('sound').setAttribute('aria-label',$('sound').title)
- audio.volume()
+ audio.volume();menuScore()
 }
 preferences()
 $('playTab').onclick=()=>$('start').focus()
@@ -85,27 +85,31 @@ function openPanel(id,detail=''){
  page=id
  if(!repeat){audio.init();audio.click()}
  const story=match?.story
- const titles={campaign:'Signal Lost',briefing:chapters[detail]?.title,online:'Multiplayer',operators:'Characters',controls:'Controls',loadout:'Loadout',settings:'Settings',match:'Game modes',pause:'Match paused',end:match?.scores[0]===match?.scores[1]?'Draw':match?.scores[0]>match?.scores[1]?'Victory':'Defeat',error:'Unable to start'}
+ const titles={campaign:'Campaign',emotes:'Emotes',briefing:chapters[detail]?.title,online:'Multiplayer',operators:'Characters',controls:'Controls',loadout:'Loadout',settings:'Settings',match:'Game modes',pause:'Match paused',end:match?.scores[0]===match?.scores[1]?'Draw':match?.scores[0]>match?.scores[1]?'Victory':'Defeat',error:'Unable to start'}
  $('heading').textContent=id==='end'&&story?(story.won?'Mission complete':'Time expired'):id==='pause'&&room?'Online · Match running':titles[id]
  let html=''
  foot.replaceChildren()
  if(id==='campaign'){
-  html='<h3>Solo campaign · '+progress.complete.slice(0,4).filter(Boolean).length+' / 4 chapters</h3><div class="chapterList">'
-  chapters.forEach((chapter,i)=>{
+  html='<h3>The Fourth Beat · New story</h3><div class="chapterList">'
+  for(const i of [5,6,0,1,2,3,4]){
+   const chapter=chapters[i]
+   if(i===0)html+='</div><h3>Signal Lost · Original story</h3><div class="chapterList">'
    const locked=!available(i,progress)
-   const status=locked?'Finish chapter '+i:progress.steps[i]?'Resume · '+(progress.steps[i]+1)+' / '+chapter.goals.length:progress.complete[i]?'Replay':'Play'
-   html+='<button class="chapter" data-chapter="'+i+'" '+(locked?'disabled':'')+'><b>'+(i===4?'SIDE':'0'+(i+1))+'</b><span>'+chapter.title+'<small>'+arenas[chapter.map].name+'</small></span><em>'+status+'</em></button>'
-  })
+   const status=locked?'Finish chapter '+(i===6?1:i):progress.steps[i]?'Resume · '+(progress.steps[i]+1)+' / '+chapter.goals.length:progress.complete[i]?'Replay':'Play'
+   html+='<button class="chapter" data-chapter="'+i+'" '+(locked?'disabled':'')+'><b>'+(i===4?'SIDE':'0'+(i>=5?i-4:i+1))+'</b><span>'+chapter.title+'<small>'+arenas[chapter.map].name+'</small></span><em>'+status+'</em></button>'
+  }
   html+='</div><p class="fine">Checkpoints save in this browser. Field Notes is a combat-free exploration mission.</p>'
-  const awards=[progress.quiet?'Silent rescue':'',progress.complete[3]?'Summit':'',progress.complete[4]?'Cartographer':''].filter(Boolean)
+  const awards=[progress.complete[5]?'Night shift':'',progress.complete[6]?'Basin rescue':'',progress.quiet?'Silent rescue':'',progress.complete[3]?'Summit':'',progress.complete[4]?'Cartographer':''].filter(Boolean)
   if(awards.length)html+='<h3>Badges · '+awards.join(' · ')+'</h3>'
  }else if(id==='briefing'){
   const i=detail,c=chapters[i]
-  html='<h3>'+arenas[c.map].name+' · '+(i===4?'Exploration':'Chapter '+(i+1))+'</h3><p>'+c.brief+'</p>'
+  html='<h3>'+arenas[c.map].name+' · '+(i===4?'Exploration':'Chapter '+(i>=5?i-4:i+1))+'</h3><p>'+c.brief+'</p>'
+  if(i===6&&!progress.steps[i])html+='<h3>Choose your route</h3>'+group('archive',['Freight lift<small>Direct rescue</small>','Archive<small>Recover evidence</small>'])
   if(i===2&&!progress.steps[i])html+='<h3>Choose the recipient</h3>'+group('route',['Clinic<small>35 armor on spawn</small>','Scouts<small>Short route and radar</small>'])
   html+='<p class="fine">Reward · '+c.reward+'<br>Follow the gold marker. Press M or tap Map to see the route.</p>'
   button('Chapters',()=>openPanel('campaign'),true)
   button(progress.steps[i]?'Resume mission':'Start mission',()=>{
+   if(i===6&&!progress.steps[i]){progress.archive=opts.archive===1;persist(progress)}
    if(i===2){progress.route=opts.route;persist(progress)}
    start(options(i,progress))
   })
@@ -133,8 +137,10 @@ function openPanel(id,detail=''){
   html+='<h3>Arena</h3>'+group('map',arenas.map(a=>a.name))
   html+='<h3>View</h3>'+group('vision',['Daylight','Night vision'])
   html+='<h3>Enemy difficulty</h3>'+group('difficulty',levels)
+ }else if(id==='emotes'){
+  html='<h3>Equip a gesture</h3>'+group('gesture',['Wave','Salute','Victory dance'],[1,2,3])+'<p>Stand still and press B or tap Emote. Move or fire to cancel.</p>'
  }else if(id==='controls'){
-  const keys=listing([['W A S D','Move'],['Mouse / Arrows','Look around'],['Left click / F','Fire'],['Right click','Hold to aim'],['1 / 2 / Wheel','Switch weapon'],['R','Reload'],['E','Pick up gear or gun'],['Q','Use equipment'],['Shift / Space','Sprint / Jump'],['C','Crouch or slide while sprinting'],['Z','Toggle prone'],['Space near cover','Vault or climb'],['M','World map and inventory'],['N','Toggle night vision'],['Tab / Esc','Scoreboard / Pause']])
+  const keys=listing([['W A S D','Move'],['Mouse / Arrows','Look around'],['Left click / F','Fire'],['Right click','Hold to aim'],['1 / 2 / Wheel','Switch weapon'],['R','Reload'],['E','Pick up gear or gun'],['Q','Use equipment'],['Shift / Space','Sprint / Jump'],['C','Crouch or slide while sprinting'],['V','Slide in your movement direction'],['B','Play equipped emote'],['Z','Toggle prone'],['Space near cover','Vault or climb'],['M','World map and inventory'],['N','Toggle night vision'],['Tab / Esc','Scoreboard / Pause']])
   const tips='<p>Move with the left stick. Push it forward to sprint. Drag on the right to look, or drag the fire button to aim while shooting. Tap the crosshair to zoom. Landscape orientation gives the best view.</p>'
   html=mobile?'<h3>Touch</h3>'+tips+'<h3>Keyboard & mouse</h3>'+keys:keys+'<br><h3>Touch</h3>'+tips
  }else if(id==='settings'){
@@ -149,8 +155,8 @@ function openPanel(id,detail=''){
   html+='<label class="control">Show frame rate<input data-toggle="fps" type="checkbox" '+(opts.fps?'checked':'')+'></label>'
   if(!portable&&(location.protocol==='https:'||location.hostname==='127.0.0.1'))html+='<a id="saveFile" href="PYC-gammble-offline.html" download>Save a standalone offline copy</a>'
  }else if(id==='pause'){
-  html=story?'<h3>'+story.chapter.title+'</h3><p>'+story.summary+'</p><p class="fine">'+(story.step?'Checkpoint '+story.step+' · ':'')+'Mission '+(story.i+1)+' · '+arenas[opts.map].name+'</p>':'<h3>'+arenas[opts.map].name+' &nbsp; / &nbsp; '+(room?'Room '+room.code:levels[opts.difficulty]+' bots')+'</h3>'+results()
-  button('Settings',()=>openPanel('settings'),true);button('Controls',()=>openPanel('controls'),true)
+  html=story?'<h3>'+story.chapter.title+'</h3><p>'+story.summary+'</p><p class="fine">'+(story.step?'Checkpoint '+story.step+' · ':'')+'Mission '+(story.i>=5?story.i-4:story.i+1)+' · '+arenas[opts.map].name+'</p>':'<h3>'+arenas[opts.map].name+' &nbsp; / &nbsp; '+(room?'Room '+room.code:levels[opts.difficulty]+' bots')+'</h3>'+results()
+  button('Emotes',()=>openPanel('emotes'),true);button('Settings',()=>openPanel('settings'),true);button('Controls',()=>openPanel('controls'),true)
   button('Resume',resume)
   html+='<button id="quit" class="secondary" style="width:100%;margin-top:8px">Leave match</button>'
  }else if(id==='end'&&story){
@@ -158,9 +164,9 @@ function openPanel(id,detail=''){
   if(story.won)html+='<p class="fine">'+(story.first?'Unlocked · '+story.chapter.reward:'Replay complete')+(story.bonus?' · Silent rescue':'')+'</p>'
   if(story.saved===false)html+='<p>Storage unavailable. Keep this tab open to keep your progress.</p>'
   button('Main menu',lobby,true)
-  button(story.won&&story.i<3?'Next chapter':story.won?'Chapters':'Retry',()=>{
+  button(story.won&&(story.i<3||story.i===5)?'Next chapter':story.won?'Chapters':'Retry',()=>{
     lobby()
-    if(story.won&&story.i<3)openPanel('briefing',story.i+1)
+    if(story.won&&(story.i<3||story.i===5))openPanel('briefing',story.i+1)
     else if(story.won)openPanel('campaign')
     else start(options(story.i,progress))
   })
@@ -243,7 +249,7 @@ function resume(){
 function lobby(){
  disconnect()
  if(priorMap!==null){opts.map=priorMap;priorMap=null;preferences()}
- dismiss();state='home';unlock();clearControls();game.hidden=true;home.hidden=false;audio.ambience(false);$('loading').hidden=true
+ dismiss();state='home';menuScore();unlock();clearControls();game.hidden=true;home.hidden=false;audio.ambience(false);$('loading').hidden=true
 }
 function fault(e){
  console.error(e);lobby()
@@ -251,6 +257,7 @@ function fault(e){
 }
 function event(kind,d){
  room?.record(kind,d)
+ if(kind==='skid'){audio.layer('noise',1100,180,.59,.15);return}
  view.event(kind,d);hud.event(kind,d,match.time);audio.event(kind,kind==='end'&&match.story?(match.story.won?[1,0]:[0,1]):d,match.me)
  if(kind==='end'){
   state='over';unlock();clearControls();audio.ambience(false);openPanel('end')
@@ -262,7 +269,7 @@ async function start(config={},active=null){
  if(active||Number.isInteger(config.mission)){
   priorMap??=opts.map;opts.map=config.map;preferences()
  }
- dismiss();clearControls();state='loading';home.hidden=true;game.hidden=false;$('loading').hidden=false
+ dismiss();clearControls();state='loading';menuScore();home.hidden=true;game.hidden=false;$('loading').hidden=false
  audio.init();audio.click();canvas.focus();pointer()
  try{
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
@@ -337,6 +344,8 @@ window.addEventListener('keydown',e=>{
  if(match?.story?.intro&&e.code==='Space'){match.story.intro=0;return}
  switch(e.code){
   case 'Escape':case 'KeyP':pause();break
+  case 'KeyV':u.dash=true;u.prone=u.duck=false;break
+  case 'KeyB':u.gesture=opts.gesture;break
   case 'KeyM':mapOpen=!mapOpen;break
   case 'KeyZ':u.prone=!u.prone;break
   case 'KeyN':opts.vision=1-opts.vision;preferences();audio.click();break
@@ -375,13 +384,15 @@ for(let b of mobilePanel.querySelectorAll('button')){
    case 'shoot':fireId=e.pointerId;beginLook(e);u.shoot=true;action('fire');break
    case 'aim':u.aim=!u.aim;break
    case 'duck':u.duck=!u.duck;break
+   case 'dash':u.dash=true;u.prone=u.duck=false;break
+   case 'gesture':u.gesture=opts.gesture;break
    case 'jump':u.jump=true;break
    case 'reload':action('reload');break
    case 'swap':action(1-match.me.slot);break
    case 'kit':action('kit');break
    case 'pickup':action('pickup');break
   }
-  b.classList.toggle('engaged',!!u[key]&&key!=='jump')
+  b.classList.toggle('engaged',!!u[key]&&!['jump','dash','gesture'].includes(key))
  }
 }
 function endPointer(e){
@@ -404,11 +415,19 @@ function frame(now){
    u.look=key('ArrowRight')-key('ArrowLeft');u.up=key('ArrowUp')-key('ArrowDown')
    if(state==='playing')audio.update(match)
    const s=match.story
-   if(s&&!s.intro&&s.voiced!==s.step){s.voiced=s.step;audio.radio(s.goal.line)}
+   if(s&&!s.intro&&s.voiced!==s.step){s.voiced=s.step;audio.radio(s.goal.line)
+    if(s.i>=5){
+     const knocks=s.i===6&&s.step===s.goals.length-1?4:3
+     for(let j=0;j<knocks;j++){
+      const delay=.15+j*.315+(j===3?.36:0)
+      audio.layer('sine',j===3?220:155,63,.24,.18,-.18,delay)
+      audio.layer('noise',1300,270,.087,.09,.14,delay)
+     }
+    }}
    const ticks=room?0:Math.ceil(dt*90)
    for(let i=0;i<ticks&&!match.done;i++)match.tick(dt/ticks,u)
    view.render(match)
-   hud.draw(match,view,mobile,mouseLocked?'':'Mouse or arrows  Look    F  Fire    E  Pick up    P  Pause',held.Tab,mapOpen)
+   hud.draw(match,view,mobile,mouseLocked?'':'V  Slide    B  Emote    F  Fire    P  Pause',held.Tab,mapOpen)
    if(mobile){
     const item=match.near
     pickBtn.hidden=!item
@@ -487,3 +506,54 @@ const inviteCode=(location.hash.match(/^#room=([A-Z2-9]{8})$/i)?.[1]||'').toUppe
 if(portable){$('multiplayer').hidden=true;document.title='PYC gammble · Offline edition'}
 else if(inviteCode)openPanel('online')
 window.addEventListener('pagehide',disconnect)
+
+// Four bars in D minor. Schedule on the audio clock so the pulse stays steady.
+function menuScore(){
+ const ac=audio.ctx
+ if(!ac||!audio.master)return
+ if(!audio.theme){
+  const bus=audio.theme=ac.createGain()
+  bus.gain.value=0;bus.connect(audio.master)
+  let next=0,beat=0
+  function note(freq,at,duration,level,type='sine',end=freq){
+   const osc=ac.createOscillator(),env=ac.createGain()
+   osc.type=type;osc.frequency.setValueAtTime(freq,at)
+   osc.frequency.exponentialRampToValueAtTime(end,at+duration*.42)
+   env.gain.setValueAtTime(.0001,at)
+   env.gain.exponentialRampToValueAtTime(level,at+Math.min(.064,duration*.08))
+   env.gain.exponentialRampToValueAtTime(.0001,at+duration)
+   osc.connect(env).connect(bus);osc.start(at);osc.stop(at+duration+.02)
+  }
+  const tune=[62,0,65,69,0,67,65,0,58,0,62,65,0,62,60,0,55,0,58,62,67,0,65,62,57,0,61,64,69,67,64,61]
+  const hz=m=>440*2**((m-69)/12)
+  function schedule(){
+   if(!audio.inMenu||ac.state!=='running')return
+   next=Math.max(next,ac.currentTime+.01)
+   while(next<ac.currentTime+.24){
+    const root=[38,34,31,33][beat>>3],lead=tune[beat]
+    if(!(beat%8)){
+     note(hz(root),next,3.7,.34)
+     note(hz(root+7),next,3.2,.13,'triangle')
+    }
+    if(beat%4===0||beat%8===5)note(beat%4?136:92,next,.28,.27,'sine',44)
+    if(lead){
+     note(hz(lead),next,1.12,.18,'triangle')
+     note(hz(lead+12),next+.02,.54,.059)
+     note(hz(lead),next+.54,.89,.045)
+    }
+    beat=(beat+1)%32;next+=.36
+   }
+  }
+  setInterval(schedule,85)
+  audio.scheduleMenu=schedule
+ }
+ audio.inMenu=state==='home'&&!document.hidden&&!opts.muted&&opts.music>0
+ audio.theme.gain.setTargetAtTime(audio.inMenu?opts.music/100:0,ac.currentTime,.085)
+ audio.scheduleMenu()
+}
+function unlockTheme(){
+ if(state!=='home')return
+ audio.init();menuScore()
+}
+for(const kind of ['pointerdown','keydown','click'])window.addEventListener(kind,unlockTheme,{capture:true})
+document.addEventListener('visibilitychange',menuScore)

@@ -4,10 +4,10 @@ import {clamp,mix} from './match.js'
 export function pose(body,u,gait,moving,options){
  const reaction=clamp(u.hurt||0,0,.38)*options.motion
  const {upper}=body.userData
- const duck=clamp((1.6-u.eye)/.57,0,1),flat=clamp((1-u.eye)/.46,0,1)
+ const duck=clamp((1.6-u.eye)/.57,0,1),flat=u.slide?0:clamp((1-u.eye)/.46,0,1)
  body.position.set(u.x,u.y,u.z)
  body.rotation.set(0,-u.yaw,0,'YXZ')
- const pitch=mix(-.034*moving-.18*duck,-1.19,flat)+u.gunKick*.026+reaction*.134
+ const pitch=u.slide?.29*Math.sin(Math.PI*u.slide/.72):mix(-.034*moving-.18*duck,-1.19,flat)+u.gunKick*.026+reaction*.134
  upper.rotation.x=pitch
  upper.rotation.z=(Math.cos(u.leg)*.015*moving+reaction*.075)*options.motion
  upper.rotation.y=.053*gait*moving
@@ -35,6 +35,12 @@ export function stride(rig,u,moving,stance){
   legs[j].rotation.z=(j?1:-1)*(.115+.11*duck+.07*flat)
   shins[j].rotation.x=mix(knee,-.31-.38*lift,flat)
   feet[j].rotation.x=mix(-thigh-knee-.23*lift,.45,flat)
+  if(u.slide){
+   const k=Math.sin(Math.PI*u.slide/.72)
+   legs[j].rotation.x=mix(legs[j].rotation.x,j?1.63:1.44,k)
+   shins[j].rotation.x=mix(shins[j].rotation.x,j?-1.65:-.63,k)
+   feet[j].rotation.x*=1-k
+  }
   legs[j].position.y=hip
   legs[j].position.z=flat*.37
  }
